@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>古文単語315 スワイプ暗記帳</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-paper: #F7F6F2;
+      --ink: #1E293B;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #EF4444;
+    }
+
+    html, body {
+      overscroll-behavior: none;
+      background-color: var(--bg-paper);
+      color: var(--ink);
+      font-family: 'Noto Sans JP', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .font-serif-jp {
+      font-family: 'Noto Serif JP', serif;
+    }
+
+    /* スワイプカード専用タッチ制御（iOS Safariの上スワイプスクロール防止） */
+    #swipe-card {
+      touch-action: none;
+      will-change: transform, opacity;
+      box-shadow: 0 12px 32px -4px rgba(30, 41, 59, 0.12), 0 4px 12px -2px rgba(30, 41, 59, 0.06);
+    }
+
+    .card-transition {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.22s ease-out forwards;
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 1. ホーム / 出題設定画面 ==================== -->
+  <div id="screen-home" class="flex-1 max-w-lg w-full mx-auto px-4 py-5 sm:py-8 flex flex-col justify-between space-y-5">
+    <div class="space-y-5">
+      <!-- ヘッダー -->
+      <header class="flex items-center justify-between">
+        <div>
+          <span class="inline-block text-[11px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-slate-800 text-white mb-1">
+            008〜315 全308語収録
+          </span>
+          <h1 class="font-serif-jp text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            古文単語315 スワイプ帳
+          </h1>
+        </div>
+        <button type="button" onclick="openModalDict()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-xs font-bold text-slate-700 hover:bg-slate-50 active:scale-95 transition">
+          単語一覧
+        </button>
+      </header>
+
+      <!-- 学習進捗サマリー -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm grid grid-cols-4 gap-2 text-center">
+        <div>
+          <div class="text-[11px] font-bold text-emerald-600">〇 覚えた</div>
+          <div id="home-stat-o" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-amber-500">△ 微妙</div>
+          <div id="home-stat-tri" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-rose-500">× まだ</div>
+          <div id="home-stat-x" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-slate-400">未学習</div>
+          <div id="home-stat-unseen" class="text-xl font-black text-slate-800 mt-0.5">308</div>
+        </div>
+      </div>
+
+      <!-- STEP 1: 範囲指定（何番から何番まで） -->
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-white text-xs inline-flex items-center justify-center">1</span>
+            出題範囲（番号指定）
+          </h2>
+          <span id="range-available-badge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+            対象: 43語
+          </span>
+        </div>
+
+        <!-- 数値入力ボックス -->
+        <div class="flex items-center gap-2.5">
+          <div class="flex-1">
+            <label for="input-start" class="block text-[11px] font-bold text-slate-500 mb-1">開始番号 (008〜315)</label>
+            <input type="number" id="input-start" min="8" max="315" value="8" oninput="syncSettingsUI()"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-center font-black text-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-800 focus:bg-white">
+          </div>
+          <span class="text-slate-400 font-bold pt-5">〜</span>
+          <div class="flex-1">
+            <label for="input-end" class="block text-[11px] font-bold text-slate-500 mb-1">終了番号 (008〜315)</label>
+            <input type="number" id="input-end" min="8" max="315" value="50" oninput="syncSettingsUI()"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-center font-black text-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-800 focus:bg-white">
+          </div>
+        </div>
+
+        <!-- クイックプリセット -->
+        <div class="flex flex-wrap gap-1.5 pt-0.5">
+          <button type="button" onclick="setRangePreset(8, 50)" class="preset-chip px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">008〜050</button>
+          <button type="button" onclick="setRangePreset(51, 100)" class="preset-chip px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">051〜100</button>
+          <button type="button" onclick="setRangePreset(101, 150)" class="preset-chip px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">101〜150</button>
+          <button type="button" onclick="setRangePreset(151, 200)" class="preset-chip px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">151〜200</button>
+          <button type="button" onclick="setRangePreset(201, 250)" class="preset-chip px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">201〜250</button>
+          <button type="button" onclick="setRangePreset(251, 315)" class="preset-chip px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">251〜315</button>
+          <button type="button" onclick="setRangePreset(8, 315)" class="preset-chip px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition">全範囲 008〜315</button>
+        </div>
+      </section>
+
+      <!-- STEP 2: 問題数 & 出題条件 -->
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-white text-xs inline-flex items-center justify-center">2</span>
+            問題数と出題順
+          </h2>
+          <span id="actual-count-label" class="text-xs font-bold text-slate-600">出題: 15問</span>
+        </div>
+
+        <!-- 問題数クイック選択 + 自由入力 -->
+        <div class="grid grid-cols-5 gap-1.5">
+          <button type="button" onclick="setCountPreset(10)" data-cnt="10" class="cnt-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition">10問</button>
+          <button type="button" onclick="setCountPreset(15)" data-cnt="15" class="cnt-btn py-2 rounded-xl text-xs font-bold border-2 border-slate-800 bg-slate-800 text-white transition">15問</button>
+          <button type="button" onclick="setCountPreset(20)" data-cnt="20" class="cnt-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition">20問</button>
+          <button type="button" onclick="setCountPreset(30)" data-cnt="30" class="cnt-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition">30問</button>
+          <button type="button" onclick="setCountPreset(999)" data-cnt="999" class="cnt-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition">すべて</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="input-count" class="text-xs font-bold text-slate-500 shrink-0">任意の問題数:</label>
+          <input type="number" id="input-count" min="1" max="308" value="15" oninput="onCustomCountInput()"
+            class="w-24 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-center font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-800">
+          <span class="text-xs text-slate-400">問</span>
+        </div>
+
+        <!-- 出題順 & フィルタ -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+          <div>
+            <span class="block text-[11px] font-bold text-slate-500 mb-1">出題順</span>
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+              <button type="button" id="order-random" onclick="setOrder('random')" class="py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">ランダム</button>
+              <button type="button" id="order-seq" onclick="setOrder('seq')" class="py-1.5 rounded-lg text-xs font-bold text-slate-500 transition">番号順</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-bold text-slate-500 mb-1">絞り込み</span>
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+              <button type="button" id="filter-all" onclick="setFilter('all')" class="py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">すべて</button>
+              <button type="button" id="filter-review" onclick="setFilter('review')" class="py-1.5 rounded-lg text-xs font-bold text-slate-500 transition">△・×のみ</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- スタートボタン -->
+    <div class="pt-1">
+      <button type="button" onclick="startSession()" class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-base sm:text-lg shadow-lg transition flex items-center justify-center gap-2">
+        <span>学習を始める</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 学習 / スワイプ画面 ==================== -->
+  <div id="screen-study" class="hidden flex-1 max-w-lg w-full mx-auto px-4 py-3 sm:py-5 flex flex-col justify-between overflow-hidden">
+    
+    <!-- トップバー -->
+    <div class="flex items-center justify-between gap-2 pb-2">
+      <button type="button" onclick="confirmQuit()" class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition" aria-label="戻る">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <!-- リアルタイム仕分けカウンター -->
+      <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm text-xs font-black">
+        <span class="text-rose-500">× <span id="live-x">0</span></span>
+        <span class="text-slate-300">|</span>
+        <span class="text-amber-500">△ <span id="live-tri">0</span></span>
+        <span class="text-slate-300">|</span>
+        <span class="text-emerald-600">〇 <span id="live-o">0</span></span>
+      </div>
+
+      <!-- 進捗表示 -->
+      <div class="text-xs font-black text-slate-700 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
+        <span id="study-progress">1 / 15</span>
+      </div>
+    </div>
+
+    <!-- スワイプ方向ガイド（上部：△） -->
+    <div class="flex justify-center py-1">
+      <div class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600/80 bg-amber-50 border border-amber-200/70 px-3 py-0.5 rounded-full">
+        <span>↑ 上へめくると △ 微妙</span>
+      </div>
+    </div>
+
+    <!-- メインカードステージ -->
+    <div class="relative flex-1 flex items-center justify-center my-1 min-h-[340px] sm:min-h-[400px]">
+      
+      <!-- 左右スワイプヒント（背景） -->
+      <div class="absolute inset-x-0 flex justify-between items-center pointer-events-none px-1 text-[11px] font-bold opacity-55">
+        <span class="text-rose-600 bg-rose-50 border border-rose-200 px-2 py-1 rounded-lg">← × まだ</span>
+        <span class="text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">〇 覚えた →</span>
+      </div>
+
+      <!-- ドラッグ可能なフラッシュカード本体 -->
+      <div id="swipe-card" class="relative w-full h-full max-h-[440px] bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-between cursor-grab active:cursor-grabbing overflow-hidden">
+        
+        <!-- スワイプ時の判定スタンプオーバーレイ -->
+        <div id="stamp-o" class="pointer-events-none absolute top-6 left-6 z-20 opacity-0 border-4 border-emerald-500 text-emerald-500 font-black text-2xl sm:text-3xl px-4 py-1 rounded-xl -rotate-12 tracking-widest bg-white/90">
+          〇 覚えた
+        </div>
+        <div id="stamp-x" class="pointer-events-none absolute top-6 right-6 z-20 opacity-0 border-4 border-rose-500 text-rose-500 font-black text-2xl sm:text-3xl px-4 py-1 rounded-xl rotate-12 tracking-widest bg-white/90">
+          × まだ
+        </div>
+        <div id="stamp-tri" class="pointer-events-none absolute bottom-8 left-1/2 -translate-x-1/2 z-20 opacity-0 border-4 border-amber-500 text-amber-500 font-black text-2xl sm:text-3xl px-5 py-1 rounded-xl tracking-widest bg-white/90 whitespace-nowrap">
+          △ 微妙
+        </div>
+
+        <!-- カード上部：番号＆前回ステータス -->
+        <div class="flex items-center justify-between">
+          <span id="card-num" class="text-xs font-black tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+            No. 008
+          </span>
+          <span id="card-prev-status" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-full"></span>
+        </div>
+
+        <!-- カード中央：単語（表面）＋ 意味・例文（ワンタップで展開） -->
+        <div class="flex-1 flex flex-col justify-center my-2 overflow-y-auto">
+          <div class="text-center">
+            <h2 id="card-word" class="font-serif-jp text-3xl sm:text-4xl font-black text-slate-900 leading-snug tracking-wide">
+              ありく（歩く）
+            </h2>
+            <p id="card-tap-hint" class="mt-4 text-xs font-bold text-slate-400 flex items-center justify-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-full bg-slate-300 animate-ping"></span>
+              <span>ワンタップで意味・例文を表示</span>
+            </p>
+          </div>
+
+          <!-- タップ後に表示される意味・品詞・例文エリア -->
+          <div id="card-details" class="hidden mt-5 pt-4 border-t border-slate-200 space-y-3 text-left animate-fade-up">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-white" id="card-pos">カ行四段</span>
+              <span class="text-[11px] font-bold text-slate-400">品詞・活用</span>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/70">
+              <div id="card-meanings" class="font-bold text-base sm:text-lg text-slate-900 leading-relaxed whitespace-pre-line"></div>
+            </div>
+
+            <div class="space-y-1 px-1">
+              <p id="card-example" class="font-serif-jp text-xs sm:text-sm font-bold text-slate-800 leading-relaxed"></p>
+              <p id="card-translation" class="text-xs text-slate-500 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- カード下部：操作ガイド -->
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-slate-400">
+          <span>← 左: × まだ</span>
+          <span>↑ 上: △ 微妙</span>
+          <span>右: 〇 覚えた →</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下部フォールバックボタン（タップでも仕分け可能） -->
+    <div class="pt-2 pb-1 grid grid-cols-3 gap-2.5">
+      <button type="button" onclick="classifyCard('x')" class="py-3.5 rounded-2xl bg-white border-2 border-rose-200 hover:bg-rose-50 active:scale-95 text-rose-600 font-black text-sm sm:text-base shadow-sm transition flex flex-col items-center justify-center leading-tight">
+        <span>× まだ</span>
+        <span class="text-[10px] font-bold opacity-70 mt-0.5">左スワイプ</span>
+      </button>
+      <button type="button" onclick="classifyCard('tri')" class="py-3.5 rounded-2xl bg-white border-2 border-amber-200 hover:bg-amber-50 active:scale-95 text-amber-600 font-black text-sm sm:text-base shadow-sm transition flex flex-col items-center justify-center leading-tight">
+        <span>△ 微妙</span>
+        <span class="text-[10px] font-bold opacity-70 mt-0.5">上スワイプ</span>
+      </button>
+      <button type="button" onclick="classifyCard('o')" class="py-3.5 rounded-2xl bg-white border-2 border-emerald-200 hover:bg-emerald-50 active:scale-95 text-emerald-600 font-black text-sm sm:text-base shadow-sm transition flex flex-col items-center justify-center leading-tight">
+        <span>〇 覚えた</span>
+        <span class="text-[10px] font-bold opacity-70 mt-0.5">右スワイプ</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 3. リザルト画面 ==================== -->
+  <div id="screen-result" class="hidden flex-1 max-w-lg w-full mx-auto px-4 py-5 sm:py-8 space-y-5">
+    
+    <!-- 結果サマリーカード -->
+    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm text-center space-y-4">
+      <div>
+        <span class="text-xs font-bold text-slate-400">今回の仕分け結果</span>
+        <h2 class="font-serif-jp text-2xl sm:text-3xl font-black text-slate-900 mt-0.5">
+          習得率 <span id="res-rate" class="text-emerald-600">0</span>%
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3">
+          <div class="text-xs font-bold text-emerald-700">〇 覚えた</div>
+          <div id="res-count-o" class="text-2xl font-black text-emerald-600 mt-0.5">0</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3">
+          <div class="text-xs font-bold text-amber-700">△ 微妙</div>
+          <div id="res-count-tri" class="text-2xl font-black text-amber-500 mt-0.5">0</div>
+        </div>
+        <div class="bg-rose-50 border border-rose-200/80 rounded-2xl p-3">
+          <div class="text-xs font-bold text-rose-700">× まだ</div>
+          <div id="res-count-x" class="text-2xl font-black text-rose-500 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <!-- 復習アクションボタン -->
+      <div class="space-y-2 pt-1">
+        <button type="button" id="btn-retry-x" onclick="retryFiltered(['x'])" class="hidden w-full py-3.5 rounded-xl bg-rose-500 hover:bg-rose-600 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition">
+          × のみ再テスト（<span id="retry-x-num">0</span>語）
+        </button>
+        <button type="button" id="btn-retry-xtri" onclick="retryFiltered(['x', 'tri'])" class="hidden w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition">
+          △ と × を再テスト（<span id="retry-xtri-num">0</span>語）
+        </button>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="startSession()" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm transition">
+            同じ設定でもう一度
+          </button>
+          <button type="button" onclick="goHome()" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition">
+            範囲選択に戻る
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 仕分け済み単語振り返りリスト -->
+    <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="font-bold text-sm text-slate-800">今回の単語一覧</h3>
+        <div class="flex gap-1">
+          <button type="button" onclick="filterResultList('all')" id="rtab-all" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-white">すべて</button>
+          <button type="button" onclick="filterResultList('x')" id="rtab-x" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-rose-600">×</button>
+          <button type="button" onclick="filterResultList('tri')" id="rtab-tri" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-amber-600">△</button>
+          <button type="button" onclick="filterResultList('o')" id="rtab-o" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-emerald-600">〇</button>
+        </div>
+      </div>
+      <div id="result-word-list" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+        <!-- JSで生成 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 単語一覧モーダル ==================== -->
+  <div id="modal-dict" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg h-[88vh] sm:h-[80vh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">収録単語一覧（008〜315）</h3>
+          <p class="text-[11px] text-slate-500">学習状況の確認・検索ができます</p>
+        </div>
+        <button type="button" onclick="closeModalDict()" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-3 bg-slate-50 border-b border-slate-200 flex gap-2">
+        <input type="text" id="dict-search" oninput="renderDictModal()" placeholder="番号・単語・意味で検索..."
+          class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-800">
+        <button type="button" onclick="resetAllProgress()" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold shrink-0">
+          記録リセット
+        </button>
+      </div>
+      <div id="dict-modal-list" class="flex-1 overflow-y-auto divide-y divide-slate-100 px-4">
+        <!-- JS生成 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知（alert代替） -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    /**
+     * 『古文単語315をパーフェクトに』全308語データ (No.008〜315)
+     */
+    const VOCAB_DATA = [
+      { id: 8, word: "ありく（歩く）", pos: "カ行四段", meanings: "①歩き回る・出歩く\n②あちこちで〜してまわる\n③〜しつづける", example: "かぎりなく悲しくのみ思ひありくほど", translation: "この上もなく悲しく思いつづけるばかりで" },
+      { id: 9, word: "おこなふ（行ふ）", pos: "ハ行四段", meanings: "①仏道修行をする・勤行する", example: "持仏すゑたてまつりておこなふ尼なりけり", translation: "持仏をお据え申し上げて勤行する尼であった" },
+      { id: 10, word: "悩む", pos: "マ行四段", meanings: "①病気になる・病気で苦しむ・患う\n②苦労する", example: "御目わづらひたまひて、耐へがたうなやみたまふ", translation: "御目をお患いなられて、耐えがたいほどお苦しみあそばす" },
+      { id: 11, word: "おこたる（怠る）", pos: "ラ行四段", meanings: "①病気が回復する\n②油断する", example: "おこたりたる由、消息きくも、いと嬉し", translation: "病気がよくなったということを人づてに手紙で知るのも、とてもうれしいものだ" },
+      { id: 12, word: "おくる（後る・遅る）", pos: "ラ行下二段", meanings: "①人に先立たれる・死に遅れる\n②怠る・乏しい", example: "十一のとし、父におくれしにわはせて", translation: "十一歳のときに、父に先立たれたのと同時に" },
+      { id: 13, word: "ながむ（眺む・詠む）", pos: "マ行下二段", meanings: "①もの思いに沈む・物思いにふける・ぼんやり見る\n②（漢詩や和歌を）口ずさむ・詩歌を作る", example: "ほととぎす鳴きつる方をながむればただ有明の月ぞのこれる", translation: "ほととぎすが鳴いた方を見渡すと、ただ有明の月が空に残っていることだ" },
+      { id: 14, word: "ときめく（時めく）", pos: "カ行四段", meanings: "①寵愛を受ける・かわいがられる\n②時流に乗って栄える", example: "すぐれてときめきたまふありけり", translation: "とりわけ帝のご寵愛を受けていらっしゃる人がいたのだった" },
+      { id: 15, word: "かしづく", pos: "カ行四段", meanings: "①大事に養い育てる\n②大切に世話をする", example: "帝にたてまつらむとて、かしづきたまひけるを", translation: "天皇に差し上げようと（親は）たいせつに養い育ていらっしゃったが" },
+      { id: 16, word: "めづ（愛づ）", pos: "ダ行下二段", meanings: "①愛する・好む・かわいがる・気に入る\n②ほめる・たたえる・感嘆する・賞美する", example: "人々の、花、蝶やとめづるこそ、はかなくあやしけれ", translation: "世間一般の人々が花や蝶を愛し好むようすは、あさはかで奇妙なことである" },
+      { id: 17, word: "おどろく", pos: "カ行四段", meanings: "①目を覚ます\n②はっと気づく\n③おどろく・びっくりする", example: "「あな、おそろし」とおどろきて", translation: "「ああ、恐れ入ったことだ」とびっくりして" },
+      { id: 18, word: "こうず（困ず）", pos: "サ行変格", meanings: "①疲れる・苦しい\n②悩む・困る・つらく感じる", example: "暑く苦しきにこうずるほどに", translation: "暑くて苦しいので辛く感じているうちに" },
+      { id: 19, word: "おぼゆ（覚ゆ）", pos: "ヤ行下二段", meanings: "①思われる・そのような気がする\n②思い出す・思い出される\n③似る・似ている", example: "后の宮の姫君こそ、いとようおぼえて生ひ出でさせたまへりけれ", translation: "お后の姫君こそがじつによく似たお姿にご成長なさいました" },
+      { id: 20, word: "聞こゆ", pos: "ヤ行下二段", meanings: "①聞こえる・耳に入る\n②うわさされる・評判になる・世間に知られる\n③理解される・わけがわかる", example: "うたれさせたまひぬときこえしかば", translation: "お討たれになってしまったとうわさされたので" },
+      { id: 21, word: "まもる・まぼる（守る）", pos: "ラ行四段", meanings: "①じっと見つめる", example: "あからめもせずまもりて、酒飲み、連歌して", translation: "よそ見もせずにじっと見つめて、酒を飲んだり連歌をしたり" },
+      { id: 22, word: "たのむ（頼む）", pos: "マ行四段／下二段", meanings: "①（四段）あてにする・頼りにする・期待する\n②（下二段）あてにさせる・頼りにさせる", example: "君をのみたのむたびなる心にはゆくすゑ遠く思ほゆるかな", translation: "あなただけを頼りにして、このたび旅立っていく私の心の中では" },
+      { id: 23, word: "かづく（被く）", pos: "カ行四段／下二段", meanings: "①（四段）かぶる・いただく\n②（下二段）かぶせる・与える", example: "大将も物かづき", translation: "大将も引出物を贈り" },
+      { id: 24, word: "ののしる", pos: "ラ行四段", meanings: "①大声を出す・大声で騒ぐ\n②評判になる・噂になる\n③勢いが盛んである・羽振りをきかす", example: "岸にさし着くるほど見れば、ののしりて", translation: "岸に舟を着けるときに見ると、（大勢の人が）騒いで" },
+      { id: 25, word: "やる（遣る）", pos: "ラ行四段", meanings: "①（人を）行かせる・（物を）送る\n②〜しきれない・最後まで〜ない", example: "文などやりけれど、返り事もせず", translation: "手紙などを送ったが、返事もしない" },
+      { id: 26, word: "いらふ（答ふ）", pos: "ハ行下二段", meanings: "①答える・返事する", example: "いらへたまはでほど経ければ、なまはしたなきに", translation: "ご返事もくださらずに時間がたったので、何やら間の悪い思いをしていると" },
+      { id: 27, word: "にほふ（匂ふ）", pos: "ハ行四段", meanings: "①美しく映える・美しく輝く\n②香りがする", example: "紫のにほへる妹を憎くあらば", translation: "紫草のようにつややかで美しいあなたを気に入らなく思うならば" },
+      { id: 28, word: "あきらむ（明らむ）", pos: "マ行下二段", meanings: "①明らかにする・はっきりさせる", example: "ここもとの浅きことは、何事なりともあきらめ申さん", translation: "身近なつまらないことは何事であってもはっきりと説明し申し上げよう" },
+      { id: 29, word: "ねんず（念ず）", pos: "サ行変格", meanings: "①我慢する\n②祈る", example: "ただ一人、ねぶたきをねんじてさぶらふに", translation: "ただ自分一人が、眠たいのをがまんしてお仕えしていると" },
+      { id: 30, word: "まうく（設く）", pos: "カ行下二段", meanings: "①準備する・用意する", example: "まさに財宝をまうくべし", translation: "さしあたって財宝を用意しなさい" },
+      { id: 31, word: "ゐる（居る・率いる）", pos: "ワ行上一段", meanings: "①座る・じっとしている・留まる\n②（〜し）ている・〜しつづける\n③連れていく・伴う", example: "人の娘を盗みて、武蔵野へゐてゆくほどに", translation: "人の娘を盗んで、武蔵野へ連れて行く途中に" },
+      { id: 32, word: "具す", pos: "サ行変格", meanings: "①伴う・連れる・添える", example: "士どもあまたぐして山へのぼりけるよりなむ", translation: "兵士たちを大勢連れて山へ上って以来" },
+      { id: 33, word: "経（ふ）", pos: "ハ行下二段", meanings: "①たつ（経過する）\n②通る（経由する）", example: "黒崎の松原をへてゆく", translation: "黒崎の松原を通って行く" },
+      { id: 34, word: "さる（避る・去る）", pos: "ラ行四段", meanings: "①避ける・逃れる\n②（時期が）くる・（そのときに）なる\n③立ち去る・過ぎ去る・移る", example: "さらぬ別れに御心動かしたまふな", translation: "避けられない別れに動揺なさいませんように" },
+      { id: 35, word: "ものす（物す）", pos: "サ行変格", meanings: "①（ものごとを）する\n②いらっしゃる", example: "日ごろここにものしたまふとも見ぬ人々の", translation: "いつもはこの館にいらっしゃるとも思えない人々が" },
+      { id: 36, word: "ならふ", pos: "ハ行四段", meanings: "①慣れる・習慣となる\n②親しくなる・なじむ", example: "都の外の歩きは、まだならひたまはねば", translation: "都の外へのお出歩きは、まだ慣れておられないので" },
+      { id: 37, word: "しのぶ（忍ぶ・偲ぶ）", pos: "バ行上二段／四段", meanings: "①がまんする・気持ちをこらえる\n②人目につかないようにする\n③思い出す・恋い慕う", example: "思ふにはしのぶることぞまけにける", translation: "思う気持ちに、逢うまいとこらえていた気持ちが負けてしまいました" },
+      { id: 38, word: "わぶ（詫ぶ）", pos: "バ行上二段", meanings: "①困る・嘆く・つらく思う・思い悩む\n②〜しかねる・容易に〜できない", example: "つれづれわぶる人は、いかなる心ならん", translation: "所在のない状態をやりきれないと思う人は、いったいどんな気持ちなのであろう" },
+      { id: 39, word: "をかし", pos: "シク活用", meanings: "①すばらしい・興味深い\n②おかしい・こっけいだ", example: "をかしきことにもあるかな。つゆもえ知らざりけり", translation: "興味深いことだなぁ。少しも知ることができなかった" },
+      { id: 40, word: "よろし", pos: "シク活用", meanings: "①悪くはない・すばらしい\n②普通だ・たいしたことはない", example: "桜をよろしう思ふ人やはある", translation: "桜をたいしたことはないと思う人があるだろうか" },
+      { id: 41, word: "ありがたし", pos: "ク活用", meanings: "①めったにない・まれである・珍しい\n②すばらしい", example: "御かたち・心ばへ、ありがたくめずらしきまで", translation: "御容貌・気だてが、めったにないほどすばらしく珍しいまでに" },
+      { id: 42, word: "つきづきし", pos: "シク活用", meanings: "①似つかわしい・ふさわしい", example: "炭もてわたるも、いとつきづきし", translation: "炭火を持って歩くのも、たいへん似つかわしい" },
+      { id: 43, word: "なまめかし", pos: "シク活用", meanings: "①上品だ・優美である\n②若々しい・みずみずしい", example: "御そばめ、なまめかし", translation: "御横顔は、優美だ" },
+      { id: 44, word: "めでたし", pos: "ク活用", meanings: "①すばらしい・立派だ・すぐれている", example: "世に似ずめでたきことを、帝聞こしめして", translation: "世間に類がないほどすぐれていることを、帝がお聞きあそばされて" },
+      { id: 45, word: "うるはし", pos: "シク活用", meanings: "①きちんとしている・整っている・端正である\n②美しい・見事だ", example: "その日の髪あげうるはしき姿", translation: "その日の（内侍の）髪を結い上げた端正な姿" },
+      { id: 46, word: "やむごとなし", pos: "ク活用", meanings: "①高貴だ・尊い\n②格別だ・並々でない・優れている・この上ない", example: "いとやむごとなき際にはあらぬが、すぐれて時めきたまふありけり", translation: "それほど高貴な家柄のご出身ではない方で、とりわけ帝のご寵愛を受けていらっしゃる方があった" },
+      { id: 47, word: "おとなし", pos: "シク活用", meanings: "①大人らしい・大人びている\n②思慮分別がある・落ち着いている\n③穏やかだ・素直だ", example: "おとなしく静やかなるけはひにて", translation: "思慮分別に富むもの静かな感じで" },
+      { id: 48, word: "ゆかし", pos: "シク活用", meanings: "①見たい・聞きたい・知りたい・心ひかれる\n②恋しい・なつかしい・慕わしい", example: "何事かありけん、ゆかしかりしかど", translation: "何事があったのか、知りたかったけれども" },
+      { id: 49, word: "なつかし", pos: "シク活用", meanings: "①親しみ深い・心ひかれる", example: "御心ばへいとなつかしう、おいらかにおはしまして", translation: "お気だてがとても親しみ深く、おっとりとしていらして" },
+      { id: 50, word: "はづかし（恥ずかし）", pos: "シク活用", meanings: "①恥ずかしい・きまりが悪い・気がひける\n②立派だ・すぐれている", example: "みな、いとはづかしき中に", translation: "みな、たいそう立派な人たちであるが" },
+      { id: 51, word: "こころにくし", pos: "ク活用", meanings: "①奥ゆかしい・上品だ・心ひかれる", example: "あてやかにこころにくき人にはあらじ", translation: "上品で奥ゆかしい人ではないでしょう" },
+      { id: 52, word: "うつくし", pos: "シク活用", meanings: "①かわいい・いとしい\n②美しい", example: "父母を見れば尊し妻子見ればめぐしうつくし", translation: "父母を見ると尊いし、妻子を見るといとしくかわいい" },
+      { id: 53, word: "かなし", pos: "シク活用", meanings: "①いとしい・かわいい\n②悲しい・あわれだ・残念だ", example: "わがかなしと思ふむすめを仕うまつらせばや", translation: "自分がかわいいと思うむすめをお仕えさせたい" },
+      { id: 54, word: "らうたし", pos: "ク活用", meanings: "①かわいい・いじらしい", example: "らうたく、いたづらになりぬとききつるを", translation: "かわいそうに、世捨人のようになったと聞いたが" },
+      { id: 55, word: "めやすし（目安し）", pos: "ク活用", meanings: "①（見た目の）感じがよい・見苦しくない", example: "のどやかにてものしたまふけはひ、いとめやすし", translation: "静かにしていらっしゃる風情は、大変感じがよい" },
+      { id: 56, word: "あやし（怪し・賤し）", pos: "シク活用", meanings: "①不思議だ・神秘的だ\n②身分が低い・卑しい\n③粗末だ・みすぼらしい", example: "あやしき板敷きにしばし立ちたまへるを", translation: "粗末な板張りの床の上にしばらくお立ちになっていると" },
+      { id: 57, word: "くちをし（口惜し）", pos: "シク活用", meanings: "①残念だ・いやだ・なさけない", example: "いとくちをしく思ひ嘆かるるに", translation: "たいへん残念に思い、嘆かれていたところ" },
+      { id: 58, word: "あたらし（惜し）", pos: "シク活用", meanings: "①惜しい・もったいない・つまらない", example: "惜しうあたらしかりし人の御ありさまぞや", translation: "捨ておかれているのが惜しかった、あの方のお人柄であるよ" },
+      { id: 59, word: "むつかし", pos: "シク活用", meanings: "①不快だ・わずらわしい・うっとうしい\n②気味が悪い・恐ろしい", example: "女君は、暑くむつかしとて", translation: "女君は、暑くうっとうしいといって" },
+      { id: 60, word: "つれなし", pos: "ク活用", meanings: "①平然としている・平気だ・素知らぬ顔をしている\n②冷淡だ・薄情だ・無関心である", example: "左の中将、いとつれなく、知らず顔にてゐたまへりしを", translation: "左近衛府の中将が、まったく平然として、知らないふりをして座っていらっしゃったので" },
+      { id: 61, word: "なめし", pos: "ク活用", meanings: "①無礼だ・無作法だ", example: "文言葉なめき人こそ、いと憎けれ", translation: "手紙のことばづかいの無礼な人は、とても感じの悪いものだ" },
+      { id: 62, word: "おどろおどろし", pos: "シク活用", meanings: "①大げさだ・仰々しい\n②気味が悪い・恐ろしい", example: "夜の声はおどろおどろし。あなかま。", translation: "夜中の声は気味が悪い。静かにしなさい。" },
+      { id: 63, word: "憂し", pos: "ク活用", meanings: "①つらい・いやだ・憂鬱だ・憎い", example: "身のうきも人のつらきも知りぬるを", translation: "自分の気持ちがつらいのも、相手が薄情であると知っているのに" },
+      { id: 64, word: "びんなし（便なし）", pos: "ク活用", meanings: "①不都合だ・具合が悪い\n②気の毒だ・かわいそうだ", example: "後見といふ名いとびんなしとて", translation: "後見という名前はとても具合が悪いといって" },
+      { id: 65, word: "いとほし", pos: "シク活用", meanings: "①気の毒だ・かわいそうだ\n②いとしい・かわいい・いじらしい", example: "ただ、木の端などのやうに思ひたるこそ、いといとほしけれ", translation: "ほんの木のくずなどのように思っているのは、たいへんかわいそうである" },
+      { id: 66, word: "いはけなし", pos: "ク活用", meanings: "①幼い・あどけない・子どもっぽい・幼稚である", example: "いはけなき御ありさまなめれば", translation: "子どもっぽいごようすのようであるから" },
+      { id: 67, word: "さうざうし", pos: "シク活用", meanings: "①もの足りない・さびしい・飽き足りない", example: "まめやかにさうざうしと思ひきこゆる人もあり", translation: "心の底から物足りないと思い申しあげる人もいる" },
+      { id: 68, word: "すさまじ", pos: "シク活用", meanings: "①興ざめだ・おもしろくない・魅力がない\n②殺風景だ・寒々としている・荒涼としている", example: "梨の花、よにすさまじきものにして、ちかうもてなさず", translation: "梨の花は、実に興ざめなものであって、身近に鑑賞せず" },
+      { id: 69, word: "つらし", pos: "ク活用", meanings: "①薄情だ・冷淡だ・思いやりがない\n②つらい・耐えがたい", example: "見捨てて行きあかれにけりと、つらくや思はむ", translation: "見捨てて別れていってしまったと、薄情だと思うだろうか" },
+      { id: 70, word: "ところせし（所狭し）", pos: "ク活用", meanings: "①窮屈だ・仰々しい\n②気詰まりだ", example: "世にぬけ出でぬる人の御あたりは、ところせきこと多くなむ", translation: "世間に群をぬいて高い身分の方のまわりには、窮屈なことが多いものです" },
+      { id: 71, word: "うしろめたし", pos: "ク活用", meanings: "①気がかりだ・不安だ・心もとない", example: "いとはかなうものし給ふこそ、あはれにうしろめたけれ", translation: "大変頼りなくしていらっしゃるのは、しみじみと気がかりだ" },
+      { id: 72, word: "わりなし", pos: "ク活用", meanings: "①道理に合わない・ひどい・無理やりだ\n②しかたがない・どうしようもない・耐えがたい\n③苦しい・つらい・困っている", example: "わりなき心地の慰めに、猫を招き寄せてかき抱きたれば", translation: "どうしようもなくつらい気持ちの慰めに、猫を招き寄せて抱いたところ" },
+      { id: 73, word: "本意なし", pos: "ク活用", meanings: "①不本意だ・残念だ・がっかりだ・物足りない", example: "過ぎ別れぬること、かへすがへすほいなくこそおぼえはべれ", translation: "お別れしていってしまうことは、まったく残念に思われます" },
+      { id: 74, word: "あさまし", pos: "シク活用", meanings: "①驚くほどだ・意外だ\n②あきれるほどだ・がっかりだ\n③情けない・嘆かわしい", example: "聞く人あさましき事なりとぞ言ひあつかひける", translation: "聞く人は意外なことだと口ぐちに言い合った" },
+      { id: 75, word: "めざまし", pos: "シク活用", meanings: "①気にくわない・目障りだ\n②すばらしい・立派だ・目が覚めるほどすばらしい", example: "あはれもすこしさむる心地してめざまし", translation: "しみじみとした趣も少しさめる気持ちがして気にくわない" },
+      { id: 76, word: "いみじ", pos: "シク活用", meanings: "①とてもよい・素晴らしい・立派だ\n②とても悪い・ひどい・恐ろしい\n③とても・甚だしく", example: "さるところへまからむずるも、いみじくはべらず", translation: "そのような所へ行きますのも、うれしくございません" },
+      { id: 77, word: "ゆゆし", pos: "シク活用", meanings: "①不吉だ・縁起が悪い・気味が悪い・恐ろしい\n②とてもよい・すばらしい\n③とても・甚だしく", example: "月のもり来て、ちごの顔にあたりたるが、いとゆゆしくおぼゆれば", translation: "月の光がもれてきて、幼児の顔にあたっているのが、たいへん不吉に思われたので" },
+      { id: 78, word: "やさし", pos: "シク活用", meanings: "①恥ずかしい・きまり悪い\n②優美だ・上品だ・風流だ\n③けなげだ・殊勝だ・感心だ", example: "月をめで花をながめしいにしへのやさし人はここにありはら", translation: "月を賞美し、花を眺め味わった、遠い昔の優雅な人はここにいる" },
+      { id: 79, word: "しるし", pos: "ク活用", meanings: "①はっきりとわかる・顕著だ\n②〜のとおりに・予想通りだ", example: "ものおぼし乱るるさまのしるしければ", translation: "何か思い悩まれるようすがはっきりしているので" },
+      { id: 80, word: "とし（疾し）", pos: "ク活用", meanings: "①早い・速い", example: "おそらくは、とくも心得けむかし", translation: "きっと、すぐに理解したにちがいない" },
+      { id: 81, word: "ゆくりなし", pos: "ク活用", meanings: "①突然だ・思いがけない", example: "ゆくりなく風吹きて、漕げども漕げども", translation: "思いがけなく風が吹いて、漕いでも漕いでも" },
+      { id: 82, word: "おぼつかなし", pos: "ク活用", meanings: "①はっきりしない・ぼんやりしている\n②気がかりだ・不安だ・疑わしい\n③待ち遠しい・じれったい", example: "明けぐれの空に、雪の光見えておぼつかなし", translation: "夜明けのうす暗い空に、雪明かりが白く見えて、ぼんやりしている" },
+      { id: 83, word: "心もとなし", pos: "ク活用", meanings: "①はっきりしない・かすかだ\n②気がかりだ・不安だ\n③待ち遠しい・じれったい", example: "ものの恐ろしき折、夜の明くるほど、いと心もとなし", translation: "心配事のあるときは、夜明けがくるのが本当に待ち遠しい" },
+      { id: 84, word: "あはれなり", pos: "形容動詞", meanings: "①しみじみと心に深く感じられる", example: "あはれなるもの。孝なる人の子", translation: "しみじみとするもの。親孝行の子供" },
+      { id: 85, word: "つれづれなり（徒然なり）", pos: "形容動詞", meanings: "①退屈である\n②ものさびしい", example: "つれづれなるままに、日ぐらし硯にむかひて", translation: "退屈で所在ないのにまかせて、一日中筆をとって" },
+      { id: 86, word: "すずろなり・そぞろなり", pos: "形容動詞", meanings: "①なんということもない\n②思いがけない\n③むやみやたらだ", example: "もの心細く、すずろなるめを見ることと思ふに", translation: "なんとなく頼りなく不安で、思いがけないひどい目にあうことだと思っていると" },
+      { id: 87, word: "まめなり・まめやかなり", pos: "形容動詞", meanings: "①まじめである・誠実である\n②実用的である・実際的なさま", example: "はかなきことにもまめなるかたにも、思ひやり多かる御心ばへを", translation: "風流な遊びごとにも実用的な方面のことでも、よく行き届いたお人柄を" },
+      { id: 88, word: "あだなり（徒なり）", pos: "形容動詞", meanings: "①はかない・頼りにならない・もろい\n②誠実さがない・浮ついている・浮気だ", example: "露をなどあだなるものと思ひけむ", translation: "露をどうしてはかないものと思ったのだろう" },
+      { id: 89, word: "いたづらなり（徒らなり）", pos: "形容動詞", meanings: "①役に立たない・むだだ・かいがない\n②むなしい・はかない", example: "つひに回らで、いたづらに立てりけり", translation: "（水車は）結局まわらないで、無駄にたっていた" },
+      { id: 90, word: "優なり", pos: "形容動詞", meanings: "①優れている・すばらしく立派だ\n②上品で美しい・優雅である", example: "桜の花はいうなるに、枝ざしのこはごはしく", translation: "桜の花は優美であるのに、枝ぶりがごつごつしていて" },
+      { id: 91, word: "あてなり（貴なり）", pos: "形容動詞", meanings: "①高貴である・身分が高い\n②気品がある・上品である", example: "いとあてにうつくしく、なかなか見えたまふ", translation: "非常に上品で美しくお見えになる" },
+      { id: 92, word: "あからさまなり", pos: "形容動詞", meanings: "①ほんのちょっと・一時的に\n②ほんの・少しも・まったく", example: "二三日はあからさまに出でたる人を待つ心地しておはしけるが", translation: "二、三日はちょっと外出した人を待つような気持ちでいらっしゃったが" },
+      { id: 93, word: "みそかなり（密かなり）", pos: "形容動詞", meanings: "①ひそかに・こっそりと", example: "人まにみそかに入りつつ", translation: "人の見ていないすきにこっそりと入っては" },
+      { id: 94, word: "おろかなり（疎かなり）", pos: "形容動詞", meanings: "①いい加減だ・疎略だ\n②並ひととおりだ\n③〜という言葉では言い表せない", example: "わづか二つの矢、師の前にて、一つをおろかにせんと思はんや", translation: "たった二つの矢を、師の前で、一本を疎略にしようと思おうか" },
+      { id: 95, word: "をこなり", pos: "形容動詞", meanings: "①愚かだ・まぬけだ・ばかばかしい", example: "冠落としたるをば、をこなりとや思ひたまふ", translation: "冠を落としたのを、おろかなことだと思いなさるのか" },
+      { id: 96, word: "むげなり（無下なり）", pos: "形容動詞", meanings: "①ひどい・最低だ・最悪だ\n②むやみに・ひどく\n③身分が低い", example: "むげのことをも仰せらるるものかな", translation: "ひどいことをおっしゃるものだな" },
+      { id: 97, word: "なかなかなり", pos: "形容動詞", meanings: "①中途半端だ・不十分だ\n②かえってしないほうがよい・なまじっか", example: "髪のうつくしげにそがれたる末もなかなか長きよりも", translation: "髪の可愛らしい様子に削がれた先もかえって長いよりも" },
+      { id: 98, word: "消息（せうそこ）", pos: "名詞", meanings: "①手紙\n②訪問の申し入れ・訪問のあいさつ", example: "日ごろ経るまでせうそこも遣はさず、あくがれまかり歩く", translation: "何日経っても便りもやらず、あちらこちらと浮かれ歩いているあいだに" },
+      { id: 99, word: "手", pos: "名詞", meanings: "①文字・筆跡\n②演奏法・曲\n③手段・方法・やり方\n④傷・負傷", example: "てなどつたなからず走りがき", translation: "文字などもじょうずにすらすらと書き" },
+      { id: 100, word: "文", pos: "名詞", meanings: "①手紙\n②漢詩・漢文・漢字", example: "京に、その人の御もとにとて、ふみかきてつく", translation: "京におられるあの方のお所にと思って、手紙を書いてことづける" },
+      { id: 101, word: "あそび（遊び）", pos: "名詞", meanings: "①遊び\n②管弦の遊び", example: "よろづの遊びにも、勝ち負けを好む人は", translation: "すべての遊びにおいても勝ち負けを好む人は" },
+      { id: 102, word: "うへ（上）", pos: "名詞", meanings: "①帝・天皇\n②奥様\n③〜のこと", example: "聞けばわが上なりけり", translation: "よく聞くと自分のことであったよ" },
+      { id: 103, word: "おほやけ（公）", pos: "名詞", meanings: "①朝廷・政府\n②帝\n③公的なこと", example: "おほやけの宮仕へしければ、常にはえまうでず", translation: "朝廷へのご奉公をしていたので、いつもは参上できなかった" },
+      { id: 104, word: "うち（内裏・内）", pos: "名詞", meanings: "①内部\n②宮中・内裏\n③帝・天皇", example: "うちより御いましめあり", translation: "天皇からおとがめがある" },
+      { id: 105, word: "御前", pos: "名詞", meanings: "①御前・お側\n②貴人への敬称", example: "おまへに、とくきこしめせ", translation: "あなた様も早く召し上がれ" },
+      { id: 106, word: "みゆき（行幸・御幸）", pos: "名詞", meanings: "①（帝や上皇の）お出かけ・お出まし", example: "法皇夜をこめて大原の奥へぞ御幸なる", translation: "法皇はまだ夜も深いうちに大原の奥へお出ましになる" },
+      { id: 107, word: "たより（頼り・便り）", pos: "名詞", meanings: "①生活のよりどころ・頼みにできるもの\n②つて・縁故・手づる\n③よい機会・都合のよい折・ついで", example: "都へたよりもとめて文やる", translation: "都に残してきた家人へつてを探して手紙をおくる" },
+      { id: 108, word: "物語", pos: "名詞", meanings: "①世間話・雑談\n②物語", example: "法師ばらの二三人ものがたりしつつ、わざとの声立てぬ念仏ぞする", translation: "僧侶たちが二、三人世間話をしながら、ことさらに声を出さない念仏をしている" },
+      { id: 109, word: "ためし（例）", pos: "名詞", meanings: "①前例・先例", example: "さてもまた、集をえらぶ人はためし多かれど", translation: "それにしても、和歌の書を選び編む人は例が多いけれど" },
+      { id: 110, word: "いそぎ（急ぎ）", pos: "名詞", meanings: "①急なこと・急用\n②支度・準備", example: "御八講のいそぎを、さまざまに心づかひせさせ給へり", translation: "八講会の準備に、いろいろ心遣いをなさった" },
+      { id: 111, word: "用意", pos: "名詞", meanings: "①気配り・心遣い・配慮\n②身だしなみ・心構え", example: "歌をばさるものにて、声づかひ、用意入るべし", translation: "歌はもちろんのこと、声の出し方にも配慮が必要である" },
+      { id: 112, word: "かたち（形・容貌）", pos: "名詞", meanings: "①形・外見・外形\n②容貌・顔立ち", example: "夕顔は、花のかたちも朝顔に似て", translation: "夕顔は、花の形も朝顔に似ていて" },
+      { id: 113, word: "かげ（影・陰）", pos: "名詞", meanings: "①形・外見・姿\n②陰・物陰", example: "ふと人の影見えければ", translation: "不意に人の姿が見えたので" },
+      { id: 114, word: "けしき（気色）", pos: "名詞", meanings: "①様子・ありさま\n②顔色・機嫌・態度・そぶり\n③意向・意中・内意・内実", example: "預りいみじく経営し歩くけしきに", translation: "留守居役がたいそう忙しく世話をして立ち回っているようすで" },
+      { id: 115, word: "こころざし（志）", pos: "名詞", meanings: "①意志・意向・心が向かうところ\n②愛情・好意・誠意\n③お礼の贈り物・謝礼", example: "三年ぐらいはこころざしあるさまに通ひたまひしを", translation: "三年ぐらいは愛情深いようすで通われましたが" },
+      { id: 116, word: "本意", pos: "名詞", meanings: "①本来の意志・かねてからの願い", example: "山籠りの本意深く、今年はいでじ、と思ひけれど", translation: "山寺での仏道修行の意志が深くて、今年は出まいと思っていたけれど" },
+      { id: 117, word: "こと（言）", pos: "名詞", meanings: "①言葉・言語\n②和歌", example: "親のことなりければ、いとねむごろにいたはりけり", translation: "親が言うことであったから、たいそう心をこめてもてなした" },
+      { id: 118, word: "わざ（業）", pos: "名詞", meanings: "①こと（事）・行い\n②葬儀・法事", example: "けしからぬわざしける人かな", translation: "なんてひどいことをした人でしょう" },
+      { id: 119, word: "よろづ（万）", pos: "名詞", meanings: "①多くの数・さまざま・万事\n②何ごとにつけても・すべてにわたって", example: "やまと歌は人の心を種として、よろづの言の葉とぞなれりける", translation: "和歌というものは、人間のうちなる心の動きを源泉としてさまざまの言葉となっている" },
+      { id: 120, word: "ことわり（理）", pos: "名詞", meanings: "①道理・筋道", example: "末代の僧の知恵・験をいどむはことわりなりかし", translation: "後世の僧が知恵と法力を競うのは当然であるよ" },
+      { id: 121, word: "ひがこと（僻事）", pos: "名詞", meanings: "①間違い・誤り", example: "いかでなほすこしひがこと見つけてをやまむ", translation: "何とかしてやはり、少しでも間違ったところを見つけて、やめにしよう" },
+      { id: 122, word: "そらごと（空言）", pos: "名詞", meanings: "①嘘・偽り・作りごと", example: "多くはみな空言なり", translation: "ほとんどはみんな作りごとである" },
+      { id: 123, word: "しるし（験・印）", pos: "名詞", meanings: "①効き目・効果\n②霊験・ご利益\n③前兆・きざし", example: "なべてならぬ法ども行はるれど、さらにそのしるしなし", translation: "並々でない加持祈祷が行われたが、いっこうにそのききめがない" },
+      { id: 124, word: "料（れう）", pos: "名詞", meanings: "①ため・（何かの）ためのもの", example: "燕の持たる子安貝を取らむ料なり", translation: "燕の持っている子安貝を取ろうとするためです" },
+      { id: 125, word: "禄（ろく）", pos: "名詞", meanings: "①ほうび", example: "禄どもは、中宮の御方よりたまはす", translation: "引出物の品々は、中宮の御方からくだされる" },
+      { id: 126, word: "としごろ（年頃）", pos: "名詞", meanings: "①数年・数年来・長年", example: "としごろ、常のあつしさになりたまへれば", translation: "これまでの何年かの間、いつもご病気がちでいらっしゃったので" },
+      { id: 127, word: "つとめて", pos: "名詞", meanings: "①早朝・朝\n②翌朝", example: "冬は、つとめて。雪の降りたるは、いふべきにもあらず", translation: "冬は、早朝。雪が降ったのは言い表しようがない" },
+      { id: 128, word: "世・世の中", pos: "名詞", meanings: "①世の中・世間\n②人間関係・男女の仲・夫婦の仲\n③一生・御代", example: "この後もこの金を取りて、世の中を過ぐすべし", translation: "今後もこの金をとって生活していこう" },
+      { id: 129, word: "いかで・いかでか", pos: "副詞", meanings: "①どうして・どのように〜だろうか\n②どうして〜だろうか、いや、〜ない\n③なんとかして", example: "いかで見ばやと思ひつつ", translation: "どうにかして見たいものだといつも思い続けて" },
+      { id: 130, word: "いかが・いかに", pos: "副詞", meanings: "①どのように・どうして〜だろうか\n②どうして〜だろうか、いや〜ない\n③どんなにか・どれほど・なんとまあ〜だろう", example: "梅の、みな散りたる枝を、「これは、いかが」といひたるに", translation: "梅の花がみな散ってしまった枝を、「これはどのようにご覧になりますか」と言ってきたので" },
+      { id: 131, word: "など・などか・などて", pos: "副詞", meanings: "①なぜ・どうして〜か", example: "など、かくたのもしげなく申すぞ", translation: "どうして、このような頼りないことを申すのか" },
+      { id: 132, word: "いつしか", pos: "副詞", meanings: "①いつの間にか・早くも\n②（できるだけ）早く", example: "初時雨、いつしかとけしきだつに", translation: "初時雨が降り、いつのまにか、晩秋らしくものさびしいころ" },
+      { id: 133, word: "おのづから", pos: "副詞", meanings: "①自然と・ひとりで\n②偶然・たまたま\n③万一・もしかして", example: "おのづから礎ばかり残るもあれど、さだかに知れる人もなし", translation: "たまたま土台の石だけが残っているのもあるけれども、はっきりと知っている人もない" },
+      { id: 134, word: "なほ", pos: "副詞", meanings: "①依然としてやはり\n②なんといってもやはり・それでもやはり\n③さらに・いっそう・ますます", example: "風波やまねば、なほ同じ所にあり", translation: "風や波がおさまらないので、依然として同じ所にいる" },
+      { id: 135, word: "いとど", pos: "副詞", meanings: "①いっそう・ますます\n②そのうえさらに・ただでさえ・そうでなくとも", example: "暑きほどは、いとど起きも上がりたまはず", translation: "暑いうちは、いっそう起き上がりもなさらない" },
+      { id: 136, word: "げに（実に）", pos: "副詞", meanings: "①本当に・なるほど", example: "物語など見せ給ふに、げにおのづから慰み行く", translation: "物語などを見せてくださるので、本当に自然と気持ちが慰められてゆく" },
+      { id: 137, word: "かく", pos: "副詞", meanings: "①こう・このように", example: "かくおびただしくふることは", translation: "このように激しく揺れることは" },
+      { id: 138, word: "さ", pos: "副詞", meanings: "①そう・そのように", example: "必ずさおぼす故はべらむかし", translation: "きっとそのように思いになるわけがあるのでしょう" },
+      { id: 139, word: "しか", pos: "副詞", meanings: "①そう・そのように", example: "しか見たてまつりたまひて", translation: "そのようにご推察申し上げなさって" },
+      { id: 140, word: "と", pos: "副詞", meanings: "①そのように・あのように", example: "かねてと言はむかく言はむとまうけしことばをも忘れ", translation: "前もってあのように言おうこのように言おうと準備していたことばをも忘れ" },
+      { id: 141, word: "やがて", pos: "副詞", meanings: "①そのまま・引き続いて\n②すぐに・すぐさま・ただちに", example: "その日やがて将軍の宣旨くだされ、少将になりたまふ", translation: "その日、そのまま将軍とする旨の勅命がくだされ、少将になられた" },
+      { id: 142, word: "すなはち", pos: "副詞", meanings: "①すぐに・ただちに・即刻\n②つまり・言い換えれば", example: "秋はすなはち寒くなり", translation: "秋はすぐにそのまま寒くなり" },
+      { id: 143, word: "やうやう", pos: "副詞", meanings: "①しだいに・だんだんと\n②やっと・かろうじて", example: "やうやう白くなりゆく山ぎは", translation: "しだいにあたりが白んでいく、その山際" },
+      { id: 144, word: "やをら・やはら", pos: "副詞", meanings: "①そっと・静かに・おもむろに", example: "火桶にやをら立つる箸の音", translation: "火桶にそっと立てる火箸の音" },
+      { id: 145, word: "なかなか（に）", pos: "副詞", meanings: "①なまじ・なまじっか\n②かえって・むしろ", example: "なかなかなるもの思ひをぞしたまふ", translation: "なまじっかご寵愛を受けるばかりに気苦労をなさる" },
+      { id: 146, word: "さすがに", pos: "副詞", meanings: "①そうはいってもやはり\n②なんといってもやはり", example: "さすがに、常は見えたてまつる", translation: "そうはいってもやはり、いつもお逢い申し上げる" },
+      { id: 147, word: "かたみに（互に）", pos: "副詞", meanings: "①お互いに・かわるがわる", example: "同じ所に住む人の、かたみに恥ぢかはし", translation: "同じ所に住む人で、お互いに相手を意識して遠慮しあい" },
+      { id: 148, word: "うたて", pos: "副詞", meanings: "①不快に・いやな感じに\n②気味悪く・異様に・妖しく\n③情けない・いやだ", example: "うたてぞなりぬべき人の御さまなりける", translation: "いやになってしまうようなご様子だったのである" },
+      { id: 149, word: "なべて", pos: "副詞", meanings: "①一般に・すべて・みな同様に\n②並一通り・普通・平凡", example: "なべて世にあらじとて", translation: "総じて世の中にあるまいというわけで" },
+      { id: 150, word: "わざと", pos: "副詞", meanings: "①わざわざ\n②特に・とりわけ・格別に\n③正式な・本格的な", example: "人のもとにわざと清げに書きて遣りつる文の", translation: "人のところへわざわざきれいに書いて送った手紙の" },
+      { id: 151, word: "あまた（数多）", pos: "副詞", meanings: "①たくさん・数多く", example: "女御更衣あまたさぶらひたまひける中に", translation: "女御や更衣がたくさんお仕えしていらっしゃったなかに" },
+      { id: 152, word: "ここら・そこら", pos: "副詞", meanings: "①たくさん・数多く\n②たいそう・はなはだしく", example: "ここら思ひしづめつつ過ぐし来るに", translation: "たいそう心をおさえながら過ごしてきましたのに" },
+      { id: 153, word: "え", pos: "副詞", meanings: "①〜することができない（※打消を伴う）", example: "え見はてじ", translation: "読み通すことはできないだろう" },
+      { id: 154, word: "な〜そ", pos: "副詞＋終助詞", meanings: "①〜するな・〜しないでくれ・〜してはならない", example: "「一つなおとしそ」といへば", translation: "「一つでも書き漏らすな」というので" },
+      { id: 155, word: "おほかた（大方）", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）\n②だいたい・概して（※打消なし）", example: "おほかたは、知りたりとも", translation: "たいていの場合は、よく知っているとしても" },
+      { id: 156, word: "さらに（更に）", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）\n②実に（※打消なし）", example: "暇さらにゆるさせたまはず", translation: "まったくおいとまをお許しにならない" },
+      { id: 157, word: "世に", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）\n②実に・非常に（※打消なし）", example: "よに逢坂の関は許さじ", translation: "まさか逢坂の関は決して通ることをゆるさないでしょう" },
+      { id: 158, word: "絶えて", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）", example: "世の中に絶えて桜のなかりせば", translation: "この世の中にまったく桜がなかったならば" },
+      { id: 159, word: "つゆ", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）", example: "つゆおとなふものなし", translation: "まったく音をたてるものはない" },
+      { id: 160, word: "ゆめ・ゆめゆめ", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）\n②決して（〜するな）", example: "ゆめうれしからず", translation: "まったくうれしくない" },
+      { id: 161, word: "つやつや", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）", example: "つやつや物も見えず", translation: "まったく何も見えない" },
+      { id: 162, word: "をさをさ", pos: "副詞", meanings: "①ほとんど（〜ない）", example: "文もをさをさしからず", translation: "手紙もしっかり書けていない" },
+      { id: 163, word: "よも", pos: "副詞", meanings: "①まさか（〜ないだろう）", example: "大庭平太にはよもしかじ", translation: "大庭平太にはまさか及ぶまい" },
+      { id: 164, word: "あなかしこ", pos: "副詞", meanings: "①決して（〜するな）", example: "あなかしこ、人に披露すな", translation: "決して他人には話すな" },
+      { id: 165, word: "ためらふ", pos: "ハ行四段", meanings: "①気持ちを静める・体を休める・病勢を落ち着かせる\n②迷ってぐずぐずする・躊躇する・ためらう", example: "心乱れて、久しうえためらひたまはず", translation: "心が乱れて、長いこと気を静めることがおできにならない" },
+      { id: 166, word: "やすらふ（休らふ）", pos: "ハ行四段", meanings: "①気持ちを静める・身体を休める\n②迷ってぐずぐずする・躊躇する・ためらう", example: "気色もなければ、しばしやすらひて帰りぬ", translation: "様子もないので、しばらくたたずんでいて帰ってしまった" },
+      { id: 167, word: "かたらふ（語らふ）", pos: "ハ行四段", meanings: "①親しく語る・語り合う\n②契る・夫婦の関係を結ぶ\n③相談する・仲間に引き入れる・説得する", example: "能あるあそび法師どもなどかたらひて", translation: "芸能に秀でた遊芸の法師たちなどを仲間に引き入れて" },
+      { id: 168, word: "住む", pos: "マ行四段", meanings: "①住む\n②（女のもとに）通う・通ってともに暮らす", example: "かぐや姫に住みたまふとな", translation: "かぐや姫のもとに夫として通っていらっしゃるようですね" },
+      { id: 169, word: "やむ（止む）", pos: "マ行四段", meanings: "①そのままになる・終わる\n②気持ちがおさまる・なおる", example: "上下ただ鬼の事のみいひやまず", translation: "身分の高い人も低い人もただ鬼のことばかりうわさしてやまない" },
+      { id: 170, word: "うつろふ（移ろふ）", pos: "ハ行四段", meanings: "①移り行く\n②変わってゆく・色あせる\n③心変わりする", example: "色見えでうつろふものは世の中の人の心の花にぞありける", translation: "色にも現われないでいて、心が変わってしまうものは、世の中の人の心という花であったことよ" },
+      { id: 171, word: "見出だす", pos: "サ行四段", meanings: "①外を見る\n②見つけ出す", example: "外のかたを見出して臥せるに", translation: "外の方を眺めて横になっていると" },
+      { id: 172, word: "もてなす", pos: "サ行四段", meanings: "①振る舞う\n②処理する・待遇する・取り扱う・世話をする\n③もてはやす・大切にする・優遇する", example: "ねぶたげにもてなして", translation: "ねむそうなふりをなさって" },
+      { id: 173, word: "あつかふ", pos: "ハ行四段", meanings: "①面倒を見る・世話をする・看病する\n②もてあます", example: "人々も、思ひの外なることかな、とあつかふめるを", translation: "人々も、意外なことだ、とうわさしているらしいのを" },
+      { id: 174, word: "あくがる", pos: "ラ行下二段", meanings: "①さまよう・うわの空になる\n②さまよい歩く・浮かれ出る", example: "人の言にうちなびき、この山里をあくがれ給ふな", translation: "人の言葉につられて、この山里を離れなさるな" },
+      { id: 175, word: "あふ（合ふ・逢ふ・敢ふ）", pos: "ハ行四段／下二段", meanings: "①（四段）結婚する・男女が契る\n②（下二段）たえられない・〜しきれない・差し支えないだろう", example: "つひに本意のごとくあひにけり", translation: "とうとうかねてからの望みどおりに結婚した" },
+      { id: 176, word: "しほたる（潮垂る）", pos: "ラ行下二段", meanings: "①涙を流す・涙で袖が濡れる", example: "昔のことかきつくし思し出でられて、しほたれさせたまふ", translation: "昔のことをことごとく思わずお思い出しになって、嘆き悲しんでいらっしゃる" },
+      { id: 177, word: "かきくらす（扱き暗す）", pos: "サ行四段", meanings: "①空を暗くする・あたり一面を暗くする\n②心を暗くする・悲しみにくれる", example: "雪かきくらし降りつもる朝", translation: "雪があたりいちめんを暗くして降り積もる朝" },
+      { id: 178, word: "まどふ（惑ふ）", pos: "ハ行四段", meanings: "①迷う・悩む・途方にくれる・うろたえる・心が乱れる\n②ひどく〜する", example: "音に聞きめでてまどふ", translation: "噂を聞いて感じ入りあれこれ思い悩む" },
+      { id: 179, word: "たばかる（謀る）", pos: "ラ行四段", meanings: "①考えをめぐらす・工夫する\n②だます・たくらむ", example: "いかがはたばかるべきと", translation: "どのように工夫すればよいかと" },
+      { id: 180, word: "すさぶ（荒ぶ・遊ぶ）", pos: "バ行四段・上二段", meanings: "①興じる・楽しむ・気の向くままにする\n②（なにかを）する・慰みにする", example: "よろづにをかしうすさび散らしたまひけり", translation: "さまざまのことにおもしろく、気の向くままお描き散らしになった" },
+      { id: 181, word: "すまふ（争ふ・辞ふ）", pos: "ハ行四段", meanings: "①抵抗する・争う・さからう\n②辞退する・断る・いやがる", example: "習はせたまふほども、あやにくがりすまひたまへど", translation: "お習いになる間も、だだをこねてさからいなさるが" },
+      { id: 182, word: "まねぶ（学ぶ）", pos: "バ行四段", meanings: "①まねる\n②伝える・書き記す・学習する", example: "何ごとも広き心を知らぬほどは、文の才をまねぶにも", translation: "何事でも広い教養をもっていないうちは、漢学を学ぶにも" },
+      { id: 183, word: "ねぶ", pos: "バ行上二段", meanings: "①年をとる・成長する・ふける\n②大人びる・ませる", example: "ねびゆかむさま、ゆかしき人かなと、目とまり給ふ", translation: "成長してゆく様子が、見たい人だなあと、注目なさった" },
+      { id: 184, word: "おきつ（掟つ）", pos: "タ行下二段", meanings: "①指図する・命令する\n②計画する・決めておく・処理する\n③取り扱う・取り計らう", example: "思ひたまへおきてはべる", translation: "思い決めているのです" },
+      { id: 185, word: "うれふ（愁ふ）", pos: "ハ行下二段", meanings: "①訴える・不平を言う", example: "誰にかはうれへ申しはべらむ", translation: "どなたに訴え申し上げましょう" },
+      { id: 186, word: "むすぶ（結ぶ・掬ぶ）", pos: "バ行四段", meanings: "①作る・できる\n②契る・約束する・安否を問う\n③（水などを）すくう", example: "長き恨みをむすぶ類多し", translation: "長い恨みを生ずる例が多い" },
+      { id: 187, word: "とぶらふ（訪ふ・弔ふ）", pos: "ハ行四段", meanings: "①訪ねる・尋ねる・探し求める\n②見舞う\n③弔う・供養する", example: "秋の野に人まつ虫の声すなり我かと行きていざとぶらはむ", translation: "「私を待っているのだろう」と言って尋ねていくことにしよう" },
+      { id: 188, word: "やつす", pos: "サ行四段", meanings: "①目立たない服装にする・質素にする・みすぼらしくする\n②出家する", example: "たちまちにかたちをやつしてけること、と胸つぶれて", translation: "すぐに姿を尼に変えてしまったことよと、胸がつぶれる思いで" },
+      { id: 189, word: "さはる（障る）", pos: "ラ行四段", meanings: "①差し障る・差し支える・妨げられる", example: "なでふ事にさはりて", translation: "なにほどのこともないことに妨げられて" },
+      { id: 190, word: "かしこまる（畏まる）", pos: "ラ行四段", meanings: "①恐縮する・恐縮して正座する・お礼を申し上げる・謹慎する", example: "やむごとなき人の、よろづの人にかしこまれ", translation: "身分の高い人が、さまざまな人におそれうやまわれ" },
+      { id: 191, word: "かこつ（託つ）", pos: "タ行四段", meanings: "①嘆く・不平を言う", example: "逢はでやみにし憂さを思ひ、あだなる契りをかこち", translation: "将来の約束をしないで終わってしまったつらさを思い、なんのかいもない約束を恨み嘆き" },
+      { id: 192, word: "わく（分く）", pos: "カ行四段", meanings: "①分ける・区別する\n②理解する・識別する", example: "いづれを梅とわきて折らまし", translation: "どれを梅の花と区別して折ればよいやら" },
+      { id: 193, word: "つつむ（慎む）", pos: "マ行四段", meanings: "①遠慮する・はばかる", example: "おのおの親ありければ、つつみて言ひさしてやみにけり", translation: "それぞれ親があったので、遠慮して恋の語らいを途中でやめにしてしまった" },
+      { id: 194, word: "あらまほし", pos: "シク活用", meanings: "①理想的だ・望ましい", example: "烏帽子・直衣の姿、いとあらまほしく清げにて", translation: "烏帽子・直衣の姿が、大変理想的できれいで" },
+      { id: 195, word: "らうらうじ（労労じ）", pos: "シク活用", meanings: "①巧みだ・もの慣れている・気がきいている・配慮が行き届いている\n②上品だ・うつくしい", example: "なほ、らうらうじく、若う、懐かしくて", translation: "やはり上品で、若々しくて慕わしく" },
+      { id: 196, word: "うるせし", pos: "ク活用", meanings: "①賢い・優れている\n②巧みだ・優れている", example: "うるせき女ありけり", translation: "気のきいた女がいた" },
+      { id: 197, word: "はかばかし", pos: "シク活用", meanings: "①しっかりしている・きちんとしている\n②はっきりしている", example: "空のけしき、はかばかしくも見えず", translation: "空のようすがはっきりとは見えずに" },
+      { id: 198, word: "をさをさし（長長し）", pos: "シク活用", meanings: "①しっかりしている\n②大人びている", example: "若ければ、文もをさをさしからず、ことばもいひしらず", translation: "若かったので、手紙もしっかり書けていないし、ことばもどういったらよいかわからない" },
+      { id: 199, word: "さうなし（双無し）", pos: "ク活用", meanings: "①比べるものがない・すばらしい", example: "さうなき武者なり", translation: "並ぶものがないほどの武士であった" },
+      { id: 200, word: "くまなし（隈無し）", pos: "ク活用", meanings: "①暗いところがない・影がない\n②何でも知っている・行きとどいている", example: "月はくまなきを見るものかは", translation: "月は曇りがないものだけを鑑賞するものではない" },
+      { id: 201, word: "ずちなし（術無し）", pos: "ク活用", meanings: "①どうしようもない・手のうちようがない・困り果てる", example: "今日はずちなし。右の大臣に任せまうす", translation: "今日はどうしようもない。右大臣にお任せ申し上げる" },
+      { id: 202, word: "さがなし", pos: "ク活用", meanings: "①意地が悪い・口やかましい\n②いたずらだ", example: "さがなき童どもの仕りける", translation: "いたずらな子どもたちがしでかしたことで" },
+      { id: 203, word: "あいなし", pos: "ク活用", meanings: "①気に入らない・つまらない・不都合である\n②なんとなく・わけもなく・むやみに", example: "世に語り伝ふること、まことはあいなきにや", translation: "世間で語り伝えていることは、本当のことはおもしろくないのであろうか" },
+      { id: 204, word: "まさなし", pos: "ク活用", meanings: "①よくない・見苦しい・常識はずれである\n②予想外だ・思いもかけない・びっくりだ", example: "いとかうまさなきまで", translation: "たいそうこのように思いもかけないまで" },
+      { id: 205, word: "はかなし", pos: "ク活用", meanings: "①頼りない・むなしい・はかない\n②ちょっとしたことだ・取るに足りない・たわいない", example: "はかなきは思はぬ人を思ふなりけり", translation: "はかなく頼りないのは、自分を思ってくれない人を恋い慕うことであったよ" },
+      { id: 206, word: "こころづきなし", pos: "ク活用", meanings: "①気にくわない・好感がもてない・心ひかれない", example: "いとこころづきなく、にくかりなん", translation: "ひどくいやになり、憎くなるだろう" },
+      { id: 207, word: "あへなし（敢へ無し）", pos: "ク活用", meanings: "①期待はずれだ・落胆している・張り合いがない\n②はかない・どうしようもない", example: "いと、あへなくて帰り参りぬ", translation: "たいそう、がっかりして帰参した" },
+      { id: 208, word: "おほけなし", pos: "ク活用", meanings: "①身のほど知らずだ・分不相応だ・おそれ多い", example: "わが心のおほけなきにこそありけれ", translation: "私の望みは分不相応だったのだ" },
+      { id: 209, word: "よしなし（由無し）", pos: "ク活用", meanings: "①理由がない\n②方法がない\n③つまらない・意味がない\n④関係がない・縁がない", example: "よしなく覚ゆるままに物をいひて", translation: "つまらないと思ったのでそのまま言ったが" },
+      { id: 210, word: "はしたなし", pos: "ク活用", meanings: "①中途半端だ・どっちつかずだ\n②みっともない・きまり悪い\n③そっけない・愛想がない\n④はなはだしい・激しい", example: "たびたび行きけれども、いとはしたなくもてなして", translation: "何度も行ったけれども、大変つれなく応対して" },
+      { id: 211, word: "しどけなし", pos: "ク活用", meanings: "①だらしない・乱れている・怠慢だ\n②無造作だ・くつろいでいる・気楽だ・ゆったりしている", example: "直衣ばかりをしどけなく着なしたまひて", translation: "直衣だけを無造作にはおりなさって" },
+      { id: 212, word: "いぎたなし", pos: "ク活用", meanings: "①寝坊だ・ぐっすり寝込んでいる", example: "いぎたなくて出でたまふべき気色もなきよ", translation: "ぐっすり寝ていてお出になるそぶりもないことよ" },
+      { id: 213, word: "ひとわろし（人悪し）", pos: "ク活用", meanings: "①みっともない・体裁が悪い", example: "さまざまにひとわろき事どもを愁へあへるを", translation: "あれこれと外見の悪いことなどを心配しあっているのを" },
+      { id: 214, word: "いぶせし", pos: "ク活用", meanings: "①うっとうしい・気が晴れない・不快だ\n②気がかりだ・気になる", example: "ただひとり山辺に居ればいぶせかりけり", translation: "たったひとり山辺にいると心が晴れないことだなぁ" },
+      { id: 215, word: "かたはらいたし", pos: "ク活用", meanings: "①苦々しい・腹立たしい・見苦しい・聞き苦しい\n②気の毒だ・心苦しい\n③きまり悪い・恥ずかしい", example: "人のほめなどしたる由いふも、かたはらいたし", translation: "人がほめるなどしたことをいうのも、聞いていて苦々しい" },
+      { id: 216, word: "こちたし", pos: "ク活用", meanings: "①うるさい・煩わしい\n②大げさだ・仰々しい\n③非常に多い・はなはだしい・おびただしい", example: "こちたく追ひののしる御前駆の声に", translation: "仰々しく大声で追い立てる御前駆の声に" },
+      { id: 217, word: "かしこし（賢し・畏し）", pos: "ク活用", meanings: "①おそれ多い・もったいない・尊い\n②賢い・優れている・立派だ・ありがたい\n③都合がよい・運がよい\n④はなはだしく", example: "かしこき仰せ言をたびたびうけたまはりながら", translation: "恐れ多いおことばをたびたびお受けしながら" },
+      { id: 218, word: "けし（怪し・異し）", pos: "シク活用", meanings: "①異様だ・変だ・よくない\n②不誠実だ・とがめるべきだ", example: "けしう、心置くべきこともおぼえぬを", translation: "変だなぁ、隔て心をもつようなことも思いあたらないのに" },
+      { id: 219, word: "わびし（侘びし）", pos: "シク活用", meanings: "①つらい・苦しい・やりきれない・困ったことだ\n②わびしい・心細い・貧しい", example: "いと心もとなく、わびし", translation: "たいそう待ち遠しくてやりきれない気持ちだ" },
+      { id: 220, word: "こころぐるし（心苦し）", pos: "シク活用", meanings: "①気の毒だ・かわいそうだ・つらい\n②気がかりだ・心配だ", example: "大殿の、御心のうちにこころぐるしと思すことありて", translation: "大殿のお心の中に苦しいとお思いになることがおありになるので" },
+      { id: 221, word: "まだし（未し）", pos: "シク活用", meanings: "①まだ早い・まだその時期ではない・未熟だ", example: "山の錦はまだしうはべりけり", translation: "山の錦にはまだ早うございました" },
+      { id: 222, word: "さかし（賢し）", pos: "シク活用", meanings: "①賢い・優れている・巧みだ\n②しっかりしている・気丈だ\n③利口ぶっている・こざかしい", example: "古への七のさかしき人どもも", translation: "その昔、七人のかしこい人たちも" },
+      { id: 223, word: "まばゆし", pos: "ク活用", meanings: "①まぶしい\n②美しい・立派だ・すばらしい\n③きまりが悪い・恥ずかしい", example: "車にさし入りたるもまばゆければ", translation: "車の中に差しこむのもまぶしいので" },
+      { id: 224, word: "かたじけなし", pos: "ク活用", meanings: "①おそれ多い・申し訳ない\n②おそれ多い・もったいない・ありがたい\n③恥ずかしい・面目ない", example: "かくかたじけなき御送りにとて黒駒奉りたまふ", translation: "こうしたありがたい訪問客をお送りするためにと、黒馬をおさしあげなさる" },
+      { id: 225, word: "ねたし（妬し）", pos: "ク活用", meanings: "①くやしい・しゃくだ・にくらしい\n②妬ましいほど立派だ・すぐれている", example: "かく辛き目にあひたらん人、ねたしく", translation: "このようにつらい思いをしたような人は、にくらしく" },
+      { id: 226, word: "しげし（繁し・茂し）", pos: "ク活用", meanings: "①（何かが）多い・たくさんある\n②しきりに・絶え間ない・忙しい", example: "公私の営みしげき身", translation: "公私とも仕事の多い私の身には" },
+      { id: 227, word: "すごし（凄し）", pos: "ク活用", meanings: "①気味が悪い・ぞっとするほど恐ろしい\n②さびしい・殺風景だ\n③すばらしい・うつくしい", example: "すごしき夜のさまなり", translation: "恐ろしい夜のありさまである" },
+      { id: 228, word: "いたし", pos: "ク活用", meanings: "①とてもよい・すばらしい\n②とても悪い・ひどい\n③とても・はなはだしく\n④それほど・あまり", example: "霜いたくきらめきて", translation: "霜がおりてたいそうひどくきらきらと輝いて" },
+      { id: 229, word: "おぼろけなり", pos: "形容動詞", meanings: "①並ひととおりだ・ありきたりだ\n②並ひととおりではない・格別だ", example: "誰ならむ。おぼろけにはあらじ", translation: "誰だろう。並ひととおりの人ではあるまい" },
+      { id: 230, word: "なのめなり（斜めなり）", pos: "形容動詞", meanings: "①並ひととおりだ・普通だ・平凡だ\n②不十分だ・いい加減だ\n③並ひととおりでない・格別だ", example: "なのめなる際のさるべき人の使ひだに", translation: "普通の身分の、当然そうしなければならない人の使者でさえ" },
+      { id: 231, word: "清らなり・けうらなり", pos: "形容動詞", meanings: "①清らかで美しい\n②きちんとしている・整っていて美しい", example: "世になくきよらなる玉の男皇子さへ生まれたまひぬ", translation: "世にまたとない清らかに美しい玉のように輝く皇子までもお生まれになった" },
+      { id: 232, word: "まほなり", pos: "形容動詞", meanings: "①欠点がなくすぐれている・完全である\n②まともであるさま", example: "あさましう、まほに見なすものを", translation: "あきれるほど、欠点がなくすぐれていると見なすものであるが" },
+      { id: 233, word: "あらはなり（顕なり）", pos: "形容動詞", meanings: "①はっきり見える・まる見えである\n②明らかである・露骨である", example: "端のあらはなり", translation: "縁の端は外から丸見えですよ" },
+      { id: 234, word: "あながちなり（強ちなり）", pos: "形容動詞", meanings: "①強引だ・無理やりだ・いちずだ\n②むやみに・あまりに", example: "思ひたちしことをあながちにもてはなれたまひしこと", translation: "思いたったことを、一方的に遠ざけなさったことよ" },
+      { id: 235, word: "せちなり（切なり）", pos: "形容動詞", meanings: "①切実である・ひたすらだ\n②大切である・さしせまっている", example: "世の人はせちに言ひおとしきこゆるこそ、いとほしけれ", translation: "世間の人がしきりに悪くおうわさ申し上げるのがたいそうお気の毒である" },
+      { id: 236, word: "とみなり（頓なり）", pos: "形容動詞", meanings: "①急だ", example: "とみのもの縫ふに", translation: "急ぎの着物を縫うとき" },
+      { id: 237, word: "うちつけなり", pos: "形容動詞", meanings: "①急だ・突然だ・にわかだ\n②軽率だ・考えが浅い・場当たりだ", example: "さればうちつけに海は鏡の面のごとなりぬれば", translation: "すると、突然に海は鏡の表面のようになったので" },
+      { id: 238, word: "さらなり（更なり）", pos: "形容動詞", meanings: "①言うまでもない・もちろんだ", example: "三度はさらなる事にて、七八など召して", translation: "三杯は言うまでもない事で、七八杯も召し上がり" },
+      { id: 239, word: "ねんごろなり", pos: "形容動詞", meanings: "①心をこめて丁寧だ・熱心だ\n②親密だ・仲むつまじい", example: "狩はねんごろにもせで、酒を飲みつつ", translation: "狩はそれほど熱心にもしないで、酒ばかり飲みながら" },
+      { id: 240, word: "おいらかなり", pos: "形容動詞", meanings: "①穏やかだ・おっとりしている\n②率直である・素直である", example: "ここにもかしこにもおいらかに言ひなして", translation: "こちらにもあちらにも穏やかに話をつけて" },
+      { id: 241, word: "あやにくなり", pos: "形容動詞", meanings: "①意地が悪い・にくらしいほどひどい\n②都合が悪い・間が悪い・あいにくだ", example: "さらに知らぬよしを申ししに、あやにくに強ひたまひしこと", translation: "まったく存じませんと申しましたのに、意地悪く無理に追求なさったことです" },
+      { id: 242, word: "おぼえ（覚え）", pos: "名詞", meanings: "①評判・人望・うわさ・評論\n②寵愛・信任", example: "世のおぼえ、時のきら、めでたかりき", translation: "世間の評判といい、当時の権勢の盛んなことといい、すばらしいものであった" },
+      { id: 243, word: "ひま（隙・暇）", pos: "名詞", meanings: "①間・すき間\n②絶え間・合間\n③時間的ゆとり・暇・自由な時間", example: "ひまもなき涙にくもる心にも", translation: "絶え間なく流れる涙でくもり、暗い気持ちになっている私の心にも" },
+      { id: 244, word: "いとま（暇）", pos: "名詞", meanings: "①時間的ゆとり・暇・余裕\n②休むこと・勤めをやめること・休暇\n③別れること", example: "いたづらにいとまありげなる博士ども", translation: "することもなく、ひまがありそうな博士たちを" },
+      { id: 245, word: "才", pos: "名詞", meanings: "①教養・学才・学問\n②技能・才能・美術", example: "なほ才をもととしてこそ", translation: "やはり学問を基礎としてこそ" },
+      { id: 246, word: "よろこび（喜び）", pos: "名詞", meanings: "①喜び・お祝い\n②お礼", example: "こほろぎの待ちよろこぶる秋の夜を", translation: "こおろぎが待ったかいがあったと喜んで鳴いている秋の夜だが" },
+      { id: 247, word: "こころばへ（心ばへ）", pos: "名詞", meanings: "①気立て・性質\n②心遣い・気配り\n③趣・風情・趣意", example: "本地たづねたるこそ、こころばへをかしけれ", translation: "物事の本源を追求している人こそ、心づかいが奥ゆかしいので" },
+      { id: 248, word: "こころづくし（心尽くし）", pos: "名詞", meanings: "①もの思いをすること\n②気をもむこと・心労の多いこと", example: "こころづくしの秋は来にけり", translation: "思いのかぎりを尽くさせる秋がやってきたのだなあ" },
+      { id: 249, word: "そこ", pos: "代名詞", meanings: "①あなた（二人称）", example: "そこは申されぬか", translation: "あなたは申請されないのか" },
+      { id: 250, word: "ここ", pos: "代名詞", meanings: "①このわたし（一人称）\n②あなた（二人称）", example: "ここには、いかなる心をおきたてまつるべきにか", translation: "わたくしの方で、どうしてお疑い申し上げてよいものでしょうか" },
+      { id: 251, word: "かれ", pos: "代名詞", meanings: "①あの人\n②あれ・あのもの", example: "かれが申さむこと、院に奏せよ", translation: "あの人が申すこと、院に申し上げよ" },
+      { id: 252, word: "それ", pos: "代名詞", meanings: "①その人\n②あなた（二人称）", example: "それはさは聞きたまはぬか", translation: "あなたはそうはお聞きになりませんか" },
+      { id: 253, word: "これ", pos: "代名詞", meanings: "①この人\n②このわたし（一人称）\n③あなた（二人称）", example: "齢などこれよりまさる人", translation: "年齢など私以上の人が" },
+      { id: 254, word: "あなた", pos: "代名詞", meanings: "①あちら・こちら", example: "川のあなたには", translation: "川の向こう側には" },
+      { id: 255, word: "そなた", pos: "代名詞", meanings: "①そちら・その方面\n②あなた・お前", example: "そなたにも出でずなどあれば", translation: "そちらのほうに出ていかないでいると" },
+      { id: 256, word: "こなた", pos: "代名詞", meanings: "①こちら・こっち\n②このわたし（一人称）", example: "こなたを師のように思ひ聞こえて", translation: "こちらの方を師匠のように思い申し上げて" },
+      { id: 257, word: "そのかみ", pos: "名詞", meanings: "①その当時・その昔・往時", example: "そのかみ思ひはべりしやう", translation: "その当時、思いましたことは" },
+      { id: 258, word: "せうと（兄人）", pos: "名詞", meanings: "①兄・弟", example: "かのせうとの童なる、率いておはす", translation: "あの兄の少年を、一緒に連れていらっしゃる" },
+      { id: 259, word: "おとうと・おとと（弟）", pos: "名詞", meanings: "①弟・妹", example: "妻のおとうとを持ちて", translation: "妻の妹を持って" },
+      { id: 260, word: "いも（妹）", pos: "名詞", meanings: "①いとしいあなた（妻・恋人）", example: "紫のにほへるいもを憎くあらば", translation: "紫草のようにつややかに美しいあなたを、憎く思うならば" },
+      { id: 261, word: "つま（夫・妻）", pos: "名詞", meanings: "①夫・妻", example: "つまもこもれりわれもこもれり", translation: "夫も私もここに隠れているのですから" },
+      { id: 262, word: "はらから（同胞）", pos: "名詞", meanings: "①兄弟・姉妹", example: "思はぬはらから親族の仲", translation: "薄情な兄弟や親族の間がら" },
+      { id: 263, word: "かたへ（片方）", pos: "名詞", meanings: "①片方・半分・一部分\n②側・傍ら・そば・身近\n③仲間・同僚・兄弟", example: "腹ぎたなきかたへの教へおこするぞかし", translation: "意地悪な仲間が教えてやってこさせたのだな" },
+      { id: 264, word: "ほど（程）", pos: "名詞", meanings: "①間・うち・時・ころ\n②距離・広さ・あたり\n③身分・地位・年齢\n④様子・ありさま", example: "髪の多かる男の洗ひてほすほど", translation: "髪の多い男が、洗って乾かしているありさま" },
+      { id: 265, word: "かぎり（限り）", pos: "名詞", meanings: "①限度・限界・期限\n②時期・機会・あいだ\n③最後・臨終\n④全部・すべて", example: "筆のゆくかぎりありて、心よりはことゆかずなむ", translation: "絵の技巧には限度があって、心で思うようにはうまくいかない" },
+      { id: 266, word: "きは（際）", pos: "名詞", meanings: "①端・限り・終わり・限界\n②程度・身分", example: "今、やうやうわすれゆくきはに", translation: "いま、だんだんとわすれてゆく時分になって" },
+      { id: 267, word: "ついで（序）", pos: "名詞", meanings: "①序列・順序\n②機会・折・場合", example: "ついでを違へて", translation: "順序を取り違えて" },
+      { id: 268, word: "沙汰", pos: "名詞", meanings: "①評議・裁き・処置\n②命令・指図\n③評判・うわさ", example: "三井寺には、折ふし競がさたありけり", translation: "三井寺では、ちょうどそのとき競のうわさをしていた" },
+      { id: 269, word: "とが（咎・科）", pos: "名詞", meanings: "①欠点・短所\n②過失・罪", example: "もしなほそのとがあるべくは", translation: "もしそれでもそのことで罪があるならば" },
+      { id: 270, word: "け（故）", pos: "名詞", meanings: "①ゆえ・ため・せい", example: "御手もわななくけにや", translation: "お手もふるえたせいでしょうか" },
+      { id: 271, word: "よし（由）", pos: "名詞", meanings: "①趣・風情・いきさつ\n②由緒・由来・理由\n③手段・方法・手立て\n④こと・旨", example: "いとよしあるさまして", translation: "たいそう風情のある様子で" },
+      { id: 272, word: "やう（様）", pos: "名詞", meanings: "①様子・ありさま・姿\n②理由・わけ・事情\n③方法・手段・やり方\n④〜ことには", example: "飾りとする定まれる様あるものを", translation: "装飾とする定まった様子があるのを" },
+      { id: 273, word: "ちぎり（契り）", pos: "名詞", meanings: "①約束・契約\n②前世からの約束・因縁・宿縁", example: "松のちぎりも来てこそは見め", translation: "松山の松のように絶対に変わることのない夫婦の約束も帰って来てごらんになるとよいでしょう" },
+      { id: 274, word: "ほだし（絆）", pos: "名詞", meanings: "①束縛するもの・障害となるもの", example: "かかるほだしだに添はざらましかば", translation: "このような障害さえ加わらなかったら" },
+      { id: 275, word: "あやめ（文目）", pos: "名詞", meanings: "①（物の）模様・形・区別\n②（ものごとの）道理・筋道・分別", example: "常の色もかへぬあやめも、今日はめづらかに", translation: "ふだんの色と変わらない模様も、目の覚めるように見え" },
+      { id: 276, word: "うつつ（現）", pos: "名詞", meanings: "①現実\n②正気", example: "いかに、夢かやうつつか、これへこれへ", translation: "なんと夢か現実か、こちらへこちらへ" },
+      { id: 277, word: "あるじ（主・饗）", pos: "名詞", meanings: "①主人・主君\n②饗応・もてなし・接待", example: "あるじのはらからなる", translation: "主人の兄弟である人" },
+      { id: 278, word: "ふるさと（古里・故郷）", pos: "名詞", meanings: "①なじみの土地・生まれ故郷\n②わが家・自宅\n③旧都", example: "なにふるさとに袖ぬらすらむ", translation: "どうして自分の生まれた土地では袖をぬらして泣いているのだろう" },
+      { id: 279, word: "さて（然て）", pos: "副詞", meanings: "①そういう状態で・そのまま・そうして\n②それ以外・そのほか", example: "さてうち置きたるは", translation: "そのままで置いておくのは" },
+      { id: 280, word: "さながら（然ながら）", pos: "副詞", meanings: "①そのまま・もとのまま\n②すべて・ことごとく・全部", example: "衣着ぬ妻子なども、さながら内にありけり", translation: "衣服を身につけない妻子なども、そのまま家の中にあった" },
+      { id: 281, word: "いま（今）", pos: "副詞", meanings: "①まもなく・すぐに\n②さらに・もう", example: "いま一階の位をだにと、贈らせたまふなりけり", translation: "せめてもう一段上の位をだけでもと、お贈りになるのだった" },
+      { id: 282, word: "せめて", pos: "副詞", meanings: "①無理に・強いて\n②痛切に・切実に・ひどく", example: "せめて見れば、花びらのはしにをかしき匂ひこそ", translation: "無理に探してみると、花びらの端に趣のある紅色が" },
+      { id: 283, word: "むべ・うべ", pos: "副詞", meanings: "①なるほど・いかにも", example: "むべ、ときめくにこそありけれ", translation: "なるほど、ご寵愛を受けるのだな" },
+      { id: 284, word: "かつ", pos: "副詞", meanings: "①一方では\n②すぐに・たちまち", example: "かつ消え、かつ結びて", translation: "一方では消え、一方ではまたできたりして" },
+      { id: 285, word: "ひねもす（終日）", pos: "副詞", meanings: "①一日中・朝から晩まで", example: "御堂の勤め、ひねもすよもすがら怠らせ給はず", translation: "御堂の仏前でのおつとめを、一日中（そしてさらに）一晩中怠りなさらない" },
+      { id: 286, word: "かまへて", pos: "副詞", meanings: "①決して・絶対に（〜ない・〜するな）\n②きっと・必ず・なんとかして", example: "かまへて、調ずまじきなり", translation: "決して、からかってはいけないものである" },
+      { id: 287, word: "あへて", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）", example: "あへて凶事なかりけるとなん", translation: "少しも不吉なことはなかったということだ" },
+      { id: 288, word: "かけて", pos: "副詞", meanings: "①まったく・少しも・決して（〜ない）", example: "かけて思ひ寄らぬさまに", translation: "全然心当たりがないようすをして" },
+      { id: 289, word: "さだめて", pos: "副詞", meanings: "①きっと・必ず（〜だろう）", example: "さだめて打手むけられ候はんずらん", translation: "きっと追手の兵を向けられるでしょう" },
+      { id: 290, word: "のたまふ", pos: "ハ行四段", meanings: "①おっしゃる（※「言ふ」の尊敬語）", example: "手をすりのたまへど", translation: "手をこすりあわせておっしゃるが" },
+      { id: 291, word: "仰す", pos: "サ行下二段", meanings: "①おっしゃる\n②命令する・御命じになる（※「言ふ」「命ず」の尊敬語）", example: "司々もおほせて", translation: "各役所にお命じになって" },
+      { id: 292, word: "聞こゆ（敬語）", pos: "ヤ行下二段", meanings: "①申し上げる（※「言ふ」の謙譲語）\n②〜申し上げる（※謙譲の補助動詞）", example: "世の人光る君と聞こゆ", translation: "世間の人は光る君と申し上げる" },
+      { id: 293, word: "申す", pos: "サ行四段", meanings: "①申し上げる（※「言ふ」の謙譲語）\n②〜申し上げる・〜してさしあげる（※謙譲の補助動詞）", example: "寂光院と申す所こそ閑かにさぶらへ", translation: "寂光院と申します所は静かでございます" },
+      { id: 294, word: "奏す", pos: "サ行変格", meanings: "①（帝に）申し上げる（※「言ふ」の謙譲語）\n②演奏する・奏でる", example: "こまごまと奏す", translation: "事こまかに申し上げる" },
+      { id: 295, word: "啓す", pos: "サ行変格", meanings: "①（中宮・東宮に）申し上げる・言上する（※「言ふ」の謙譲語）", example: "ありつるやう啓すれば", translation: "さきほどのようすを申し上げると" },
+      { id: 296, word: "承る", pos: "ラ行四段", meanings: "①お受けする・お聞きする\n②拝見する（※「受く」「聞く」の謙譲語）", example: "かしこき仰せ言をたびたび承りながら", translation: "恐れ多いおことばをたびたびお受けしていながら" },
+      { id: 297, word: "給ふ", pos: "ハ行四段／下二段", meanings: "①（四段）お与えになる・下さる・〜なさる（※尊敬語）\n②（下二段）〜ております（※謙譲の補助動詞）", example: "使ひに禄多く給へりけり", translation: "使いの者にごほうびをお与えになった" },
+      { id: 298, word: "たまはす（給はす）", pos: "サ行下二段", meanings: "①お与えになる・下さる（※「与ふ」の尊敬語）", example: "上局にたまはす", translation: "控えの部屋としてお与えになる" },
+      { id: 299, word: "たまはる（賜はる）", pos: "ラ行四段", meanings: "①いただく・頂戴する（※「もらふ」の謙譲語）\n②お与えになる・下さる（※「与ふ」の尊敬語）", example: "下ろしの御衣一つたまはらず", translation: "お着物一枚いただいておりません" },
+      { id: 300, word: "召す", pos: "サ行四段", meanings: "①お呼びになる\n②お取り寄せになる\n③お召しになる\n④お乗りになる\n⑤召し上がる", example: "まづひざつきを召さるべくや候ふらん", translation: "まず、ひざつきをお取り寄せになるべきでございましょうか" },
+      { id: 301, word: "思す・思し召す", pos: "サ行四段", meanings: "①お思いになる（※「思ふ」の尊敬語）", example: "人よりことに弾きまさらむとおぼせ", translation: "人よりいちだんとじょうずに弾こうとお思いなさい" },
+      { id: 302, word: "おほとのごもる（大殿籠る）", pos: "ラ行四段", meanings: "①おやすみになる（※「寝」「寝ぬ」の尊敬語）", example: "命婦は、まだおほとのごもらさせたまはざりけると", translation: "命婦は、まだおやすみにならなかったのかと" },
+      { id: 303, word: "さぶらふ（候ふ）", pos: "ハ行四段", meanings: "①お仕え申し上げる（※謙譲語）\n②あります・います・おります（※丁寧語）\n③〜です・〜でございます（※丁寧の補助動詞）", example: "稀有のことのさぶらひしなり", translation: "不思議なことがございました" },
+      { id: 304, word: "はべり（侍り）", pos: "ラ行変格", meanings: "①お仕え申し上げる・伺候する（※謙譲語）\n②あります・います・おります（※丁寧語）\n③〜です・〜ございます（※丁寧の補助動詞）", example: "よしあるものははべりや", translation: "由緒ある物はございますか" },
+      { id: 305, word: "奉る", pos: "ラ行四段", meanings: "①差し上げる・献上する・〜申し上げる（※謙譲語）\n②お召しになる・召し上がる・お乗りになる（※尊敬語）", example: "梅の造り枝に雉をつけて奉るとて", translation: "作り物の梅の枝に雉をつけて献上するということで" },
+      { id: 306, word: "参らす", pos: "サ行下二段", meanings: "①差し上げる・献上する（※「与ふ」の謙譲語）\n②〜申し上げる・〜を差し上げる（※謙譲の補助動詞）", example: "御果物ばかり参れり", translation: "お酒の肴だけを差し上げた" },
+      { id: 307, word: "御覧ず", pos: "サ行変格", meanings: "①ご覧になる（※「見る」の尊敬語）", example: "月の光をごらんじてぞなぐさませたまひける", translation: "月の光をご覧になって、お心を慰めていらした" },
+      { id: 308, word: "まかる", pos: "ラ行四段", meanings: "①退出する・赴く・下る\n②出かけます・参ります（※「出づ」「行く」の謙譲語）", example: "玉の枝取りになむまかる", translation: "玉の枝を取りに出かけていく" },
+      { id: 309, word: "つかはす（遣はす）", pos: "サ行四段", meanings: "①おやりになる・派遣なさる（※「遣る」の尊敬語）\n②行かせる・やる", example: "つかはしし御門の人も白たへの麻衣着て", translation: "お使いになっておられた宮殿の人々も白い麻の衣服を着て" },
+      { id: 310, word: "つかまつる（仕まつる）", pos: "ラ行四段", meanings: "①お仕え申し上げる（※「仕える」の謙譲語）\n②し申し上げる・して差し上げる（※「す」の謙譲語）", example: "公けにつかまつりける程に", translation: "朝廷にお仕え申し上げていた間に" },
+      { id: 311, word: "聞こし召す", pos: "サ行四段", meanings: "①お聞きになる（※「聞く」の尊敬語）\n②召し上がる・お飲みになる（※「食ふ・飲む」の尊敬語）", example: "いとあはれがらせたまひて、物も聞こしめさず", translation: "たいそうしみじみとしたお気持ちにおなりになって、なにも召し上がらない" },
+      { id: 312, word: "しろしめす", pos: "サ行四段", meanings: "①知っていらっしゃる（※「知る」の尊敬語）\n②お治めになる（※「治む」の尊敬語）", example: "礼儀よくしろしめし", translation: "礼儀作法をよくご存じで" },
+      { id: 313, word: "おはす", pos: "サ行四段", meanings: "①いらっしゃる・おありになる（※尊敬語）\n②〜いらっしゃる（※尊敬の補助動詞）", example: "六年ばかりやおはしけむ", translation: "六年ほどこの世にいらっしゃいましたでしょうか" },
+      { id: 314, word: "いますかり", pos: "サ行四段", meanings: "①いらっしゃる・お出でになる（※尊敬語）\n②〜いらっしゃる（※尊敬の補助動詞）", example: "かうてもいますがりなむかし", translation: "こうしてもいらっしゃれましょうよ" },
+      { id: 315, word: "まうづ（詣づ）", pos: "ダ行下二段", meanings: "①参上する（※「行く」「来」の謙譲語）\n②差し上げる\n③召し上がる（※「食ふ・飲む」の尊敬語）", example: "しばしばまうづとしけれど", translation: "たびたびは参上することができない" }
+    ];
+
+    const STORAGE_KEY = "kobun315_swipe_records_v1";
+
+    // アプリ状態
+    let app = {
+      records: {}, // { [id]: 'o' | 'tri' | 'x' }
+      order: "random", // 'random' | 'seq'
+      filter: "all", // 'all' | 'review'
+      countPreset: 15,
+      deck: [],
+      index: 0,
+      revealed: false,
+      animating: false,
+      sessionResults: { o: [], tri: [], x: [] },
+      resultTab: "all"
+    };
+
+    // トースト表示
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2200);
+    }
+
+    // ストレージ読み書き
+    function loadRecords() {
+      try {
+        app.records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch (e) {
+        app.records = {};
+      }
+    }
+
+    function saveRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(app.records));
+      } catch (e) {}
+    }
+
+    // 初期化
+    function init() {
+      loadRecords();
+      updateHomeStats();
+      syncSettingsUI();
+      setupSwipeGestures();
+    }
+
+    function updateHomeStats() {
+      let o = 0, tri = 0, x = 0;
+      VOCAB_DATA.forEach(w => {
+        const st = app.records[w.id];
+        if (st === "o") o++;
+        else if (st === "tri") tri++;
+        else if (st === "x") x++;
+      });
+      document.getElementById("home-stat-o").textContent = o;
+      document.getElementById("home-stat-tri").textContent = tri;
+      document.getElementById("home-stat-x").textContent = x;
+      document.getElementById("home-stat-unseen").textContent = VOCAB_DATA.length - (o + tri + x);
+    }
+
+    // 範囲・問題数UI制御
+    function getNormalizedRange() {
+      let s = parseInt(document.getElementById("input-start").value, 10);
+      let e = parseInt(document.getElementById("input-end").value, 10);
+      if (isNaN(s)) s = 8;
+      if (isNaN(e)) e = 315;
+      s = Math.max(8, Math.min(315, s));
+      e = Math.max(8, Math.min(315, e));
+      if (s > e) [s, e] = [e, s];
+      return { start: s, end: e };
+    }
+
+    function getFilteredPool() {
+      const { start, end } = getNormalizedRange();
+      let pool = VOCAB_DATA.filter(w => w.id >= start && w.id <= end);
+      if (app.filter === "review") {
+        pool = pool.filter(w => app.records[w.id] === "tri" || app.records[w.id] === "x");
+      }
+      return pool;
+    }
+
+    function setRangePreset(s, e) {
+      document.getElementById("input-start").value = s;
+      document.getElementById("input-end").value = e;
+      syncSettingsUI();
+    }
+
+    function setCountPreset(cnt) {
+      app.countPreset = cnt;
+      document.querySelectorAll(".cnt-btn").forEach(btn => {
+        const isSel = parseInt(btn.dataset.cnt, 10) === cnt;
+        btn.className = isSel
+          ? "cnt-btn py-2 rounded-xl text-xs font-bold border-2 border-slate-800 bg-slate-800 text-white transition"
+          : "cnt-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition";
+      });
+      if (cnt !== 999) {
+        document.getElementById("input-count").value = cnt;
+      }
+      syncSettingsUI();
+    }
+
+    function onCustomCountInput() {
+      const val = parseInt(document.getElementById("input-count").value, 10);
+      app.countPreset = isNaN(val) ? 15 : val;
+      document.querySelectorAll(".cnt-btn").forEach(btn => {
+        const isSel = parseInt(btn.dataset.cnt, 10) === app.countPreset;
+        btn.className = isSel
+          ? "cnt-btn py-2 rounded-xl text-xs font-bold border-2 border-slate-800 bg-slate-800 text-white transition"
+          : "cnt-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition";
+      });
+      syncSettingsUI();
+    }
+
+    function setOrder(order) {
+      app.order = order;
+      document.getElementById("order-random").className = order === "random"
+        ? "py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "py-1.5 rounded-lg text-xs font-bold text-slate-500 transition";
+      document.getElementById("order-seq").className = order === "seq"
+        ? "py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "py-1.5 rounded-lg text-xs font-bold text-slate-500 transition";
+    }
+
+    function setFilter(filter) {
+      app.filter = filter;
+      document.getElementById("filter-all").className = filter === "all"
+        ? "py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "py-1.5 rounded-lg text-xs font-bold text-slate-500 transition";
+      document.getElementById("filter-review").className = filter === "review"
+        ? "py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "py-1.5 rounded-lg text-xs font-bold text-slate-500 transition";
+      syncSettingsUI();
+    }
+
+    function syncSettingsUI() {
+      const pool = getFilteredPool();
+      document.getElementById("range-available-badge").textContent = `対象: ${pool.length}語`;
+
+      const reqCount = app.countPreset === 999
+        ? pool.length
+        : Math.max(1, parseInt(document.getElementById("input-count").value || "15", 10));
+      const actual = Math.min(pool.length, reqCount);
+      document.getElementById("actual-count-label").textContent = `出題: ${actual}問`;
+    }
+
+    function switchScreen(screenId) {
+      ["screen-home", "screen-study", "screen-result"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.getElementById(screenId).classList.remove("hidden");
+      window.scrollTo({ top: 0 });
+    }
+
+    function goHome() {
+      updateHomeStats();
+      syncSettingsUI();
+      switchScreen("screen-home");
+    }
+
+    function confirmQuit() {
+      goHome();
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // 学習セッション開始
+    function startSession(customDeck = null) {
+      let deck;
+      if (customDeck) {
+        deck = app.order === "random" ? shuffle(customDeck) : [...customDeck];
+      } else {
+        // 範囲入力値を正規化して反映
+        const { start, end } = getNormalizedRange();
+        document.getElementById("input-start").value = start;
+        document.getElementById("input-end").value = end;
+
+        const pool = getFilteredPool();
+        if (pool.length === 0) {
+          showToast(app.filter === "review" ? "この範囲に△・×の復習単語がありません" : "対象単語がありません");
+          return;
+        }
+        const reqCount = app.countPreset === 999
+          ? pool.length
+          : Math.max(1, parseInt(document.getElementById("input-count").value || "15", 10));
+
+        const ordered = app.order === "random" ? shuffle(pool) : [...pool];
+        deck = ordered.slice(0, Math.min(pool.length, reqCount));
+      }
+
+      app.deck = deck;
+      app.index = 0;
+      app.sessionResults = { o: [], tri: [], x: [] };
+      updateLiveCounters();
+      switchScreen("screen-study");
+      renderCurrentCard();
+    }
+
+    function updateLiveCounters() {
+      document.getElementById("live-o").textContent = app.sessionResults.o.length;
+      document.getElementById("live-tri").textContent = app.sessionResults.tri.length;
+      document.getElementById("live-x").textContent = app.sessionResults.x.length;
+      document.getElementById("study-progress").textContent = `${Math.min(app.index + 1, app.deck.length)} / ${app.deck.length}`;
+    }
+
+    // カード描画
+    function renderCurrentCard() {
+      const item = app.deck[app.index];
+      app.revealed = false;
+      app.animating = false;
+
+      const card = document.getElementById("swipe-card");
+      card.classList.remove("card-transition");
+      card.style.transform = "translate(0px, 0px) rotate(0deg)";
+      card.style.opacity = "1";
+      resetStamps();
+
+      document.getElementById("card-num").textContent = `No. ${String(item.id).padStart(3, "0")}`;
+      document.getElementById("card-word").textContent = item.word;
+      document.getElementById("card-pos").textContent = item.pos;
+      document.getElementById("card-meanings").textContent = item.meanings;
+      document.getElementById("card-example").textContent = item.example;
+      document.getElementById("card-translation").textContent = item.translation;
+
+      // 前回記録バッジ
+      const prevEl = document.getElementById("card-prev-status");
+      const prev = app.records[item.id];
+      if (prev === "o") {
+        prevEl.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600";
+        prevEl.textContent = "前回: 〇";
+      } else if (prev === "tri") {
+        prevEl.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-600";
+        prevEl.textContent = "前回: △";
+      } else if (prev === "x") {
+        prevEl.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600";
+        prevEl.textContent = "前回: ×";
+      } else {
+        prevEl.className = "hidden";
+      }
+
+      // 初期状態は意味を隠す
+      document.getElementById("card-details").classList.add("hidden");
+      document.getElementById("card-tap-hint").classList.remove("hidden");
+      updateLiveCounters();
+    }
+
+    // ワンタップで意味表示トグル
+    function toggleCardReveal() {
+      if (app.animating) return;
+      app.revealed = !app.revealed;
+      const details = document.getElementById("card-details");
+      const hint = document.getElementById("card-tap-hint");
+      if (app.revealed) {
+        details.classList.remove("hidden");
+        hint.classList.add("hidden");
+      } else {
+        details.classList.add("hidden");
+        hint.classList.remove("hidden");
+      }
+    }
+
+    function resetStamps() {
+      document.getElementById("stamp-o").style.opacity = "0";
+      document.getElementById("stamp-x").style.opacity = "0";
+      document.getElementById("stamp-tri").style.opacity = "0";
+    }
+
+    // 3方向スワイプ＆タップのポインターイベント制御
+    function setupSwipeGestures() {
+      const card = document.getElementById("swipe-card");
+      let startX = 0, startY = 0, dx = 0, dy = 0, isDragging = false;
+
+      card.addEventListener("pointerdown", (e) => {
+        if (app.animating) return;
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        dx = 0;
+        dy = 0;
+        card.classList.remove("card-transition");
+        card.setPointerCapture(e.pointerId);
+      });
+
+      card.addEventListener("pointermove", (e) => {
+        if (!isDragging || app.animating) return;
+        dx = e.clientX - startX;
+        dy = e.clientY - startY;
+
+        const rotate = dx * 0.045;
+        card.style.transform = `translate(${dx}px, ${dy}px) rotate(${rotate}deg)`;
+
+        // 方向に応じたスタンプ透明度更新
+        resetStamps();
+        const threshold = 85;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          if (dx > 18) {
+            document.getElementById("stamp-o").style.opacity = Math.min(1, dx / threshold).toFixed(2);
+          } else if (dx < -18) {
+            document.getElementById("stamp-x").style.opacity = Math.min(1, Math.abs(dx) / threshold).toFixed(2);
+          }
+        } else {
+          if (dy < -18) {
+            document.getElementById("stamp-tri").style.opacity = Math.min(1, Math.abs(dy) / threshold).toFixed(2);
+          }
+        }
+      });
+
+      const endDrag = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (e.pointerId && card.hasPointerCapture(e.pointerId)) {
+          card.releasePointerCapture(e.pointerId);
+        }
+
+        const dist = Math.hypot(dx, dy);
+        // 移動が10px未満ならワンタップとみなして意味を開閉
+        if (dist < 10) {
+          card.classList.add("card-transition");
+          card.style.transform = "translate(0px, 0px) rotate(0deg)";
+          resetStamps();
+          toggleCardReveal();
+          return;
+        }
+
+        const threshold = 75;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          if (dx > threshold) {
+            classifyCard("o");
+            return;
+          } else if (dx < -threshold) {
+            classifyCard("x");
+            return;
+          }
+        } else {
+          if (dy < -threshold) {
+            classifyCard("tri");
+            return;
+          }
+        }
+
+        // しきい値未満は中央へ戻す
+        card.classList.add("card-transition");
+        card.style.transform = "translate(0px, 0px) rotate(0deg)";
+        resetStamps();
+      };
+
+      card.addEventListener("pointerup", endDrag);
+      card.addEventListener("pointercancel", endDrag);
+    }
+
+    // 仕分け確定処理 ('o' | 'tri' | 'x')
+    function classifyCard(grade) {
+      if (app.animating) return;
+      app.animating = true;
+
+      const card = document.getElementById("swipe-card");
+      card.classList.add("card-transition");
+      resetStamps();
+
+      if (grade === "o") {
+        document.getElementById("stamp-o").style.opacity = "1";
+        card.style.transform = "translate(130%, 20px) rotate(18deg)";
+      } else if (grade === "x") {
+        document.getElementById("stamp-x").style.opacity = "1";
+        card.style.transform = "translate(-130%, 20px) rotate(-18deg)";
+      } else {
+        document.getElementById("stamp-tri").style.opacity = "1";
+        card.style.transform = "translate(0px, -130%) rotate(0deg)";
+      }
+      card.style.opacity = "0";
+
+      const item = app.deck[app.index];
+      app.sessionResults[grade].push(item);
+      app.records[item.id] = grade;
+      saveRecords();
+
+      setTimeout(() => {
+        app.index++;
+        if (app.index >= app.deck.length) {
+          showResults();
+        } else {
+          renderCurrentCard();
+        }
+      }, 240);
+    }
+
+    // リザルト表示
+    function showResults() {
+      const oLen = app.sessionResults.o.length;
+      const triLen = app.sessionResults.tri.length;
+      const xLen = app.sessionResults.x.length;
+      const total = app.deck.length;
+      const rate = total > 0 ? Math.round((oLen / total) * 100) : 0;
+
+      document.getElementById("res-rate").textContent = rate;
+      document.getElementById("res-count-o").textContent = oLen;
+      document.getElementById("res-count-tri").textContent = triLen;
+      document.getElementById("res-count-x").textContent = xLen;
+
+      const btnX = document.getElementById("btn-retry-x");
+      const btnXTri = document.getElementById("btn-retry-xtri");
+
+      if (xLen > 0) {
+        btnX.classList.remove("hidden");
+        document.getElementById("retry-x-num").textContent = xLen;
+      } else {
+        btnX.classList.add("hidden");
+      }
+
+      if (xLen + triLen > 0) {
+        btnXTri.classList.remove("hidden");
+        document.getElementById("retry-xtri-num").textContent = xLen + triLen;
+      } else {
+        btnXTri.classList.add("hidden");
+      }
+
+      switchScreen("screen-result");
+      filterResultList("all");
+    }
+
+    function retryFiltered(grades) {
+      let nextDeck = [];
+      if (grades.includes("x")) nextDeck = nextDeck.concat(app.sessionResults.x);
+      if (grades.includes("tri")) nextDeck = nextDeck.concat(app.sessionResults.tri);
+      if (nextDeck.length === 0) return;
+      startSession(nextDeck);
+    }
+
+    function filterResultList(tab) {
+      app.resultTab = tab;
+      ["all", "x", "tri", "o"].forEach(t => {
+        const el = document.getElementById(`rtab-${t}`);
+        if (t === tab) {
+          el.classList.add("bg-slate-800", "text-white");
+          el.classList.remove("bg-slate-100");
+        } else {
+          el.classList.remove("bg-slate-800", "text-white");
+          el.classList.add("bg-slate-100");
+        }
+      });
+
+      let rows = [];
+      if (tab === "all" || tab === "x") {
+        rows = rows.concat(app.sessionResults.x.map(w => ({ ...w, grade: "x" })));
+      }
+      if (tab === "all" || tab === "tri") {
+        rows = rows.concat(app.sessionResults.tri.map(w => ({ ...w, grade: "tri" })));
+      }
+      if (tab === "all" || tab === "o") {
+        rows = rows.concat(app.sessionResults.o.map(w => ({ ...w, grade: "o" })));
+      }
+
+      const listEl = document.getElementById("result-word-list");
+      if (rows.length === 0) {
+        listEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">該当する単語はありません</div>`;
+        return;
+      }
+
+      const badgeMap = {
+        o: `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-black text-xs">〇</span>`,
+        tri: `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-black text-xs">△</span>`,
+        x: `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-xs">×</span>`
+      };
+
+      listEl.innerHTML = rows.map(w => `
+        <div class="py-3 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              ${badgeMap[w.grade]}
+              <span class="text-[11px] font-bold text-slate-400">No.${String(w.id).padStart(3, "0")}</span>
+              <span class="font-serif-jp font-bold text-sm sm:text-base text-slate-900">${w.word}</span>
+            </div>
+            <span class="text-[11px] text-slate-400">${w.pos}</span>
+          </div>
+          <p class="text-xs sm:text-sm font-bold text-slate-700 pl-7">${w.meanings.replace(/\n/g, "　")}</p>
+        </div>
+      `).join("");
+    }
+
+    // 単語一覧モーダル
+    function openModalDict() {
+      document.getElementById("modal-dict").classList.remove("hidden");
+      renderDictModal();
+    }
+
+    function closeModalDict() {
+      document.getElementById("modal-dict").classList.add("hidden");
+    }
+
+    function resetAllProgress() {
+      app.records = {};
+      saveRecords();
+      updateHomeStats();
+      syncSettingsUI();
+      renderDictModal();
+      showToast("学習記録をリセットしました");
+    }
+
+    function renderDictModal() {
+      const q = document.getElementById("dict-search").value.trim().toLowerCase();
+      const filtered = VOCAB_DATA.filter(w => {
+        if (!q) return true;
+        return String(w.id).padStart(3, "0").includes(q) ||
+          w.word.toLowerCase().includes(q) ||
+          w.meanings.toLowerCase().includes(q);
+      });
+
+      const badgeMap = {
+        o: `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-black text-[11px]">〇</span>`,
+        tri: `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-black text-[11px]">△</span>`,
+        x: `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-[11px]">×</span>`
+      };
+
+      const el = document.getElementById("dict-modal-list");
+      el.innerHTML = filtered.map(w => {
+        const st = app.records[w.id];
+        return `
+          <div class="py-3 space-y-1">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold text-slate-400">No.${String(w.id).padStart(3, "0")}</span>
+                <span class="font-serif-jp font-bold text-sm text-slate-900">${w.word}</span>
+                ${st ? badgeMap[st] : ""}
+              </div>
+              <span class="text-[11px] text-slate-400">${w.pos}</span>
+            </div>
+            <p class="text-xs font-bold text-slate-700">${w.meanings.replace(/\n/g, "　")}</p>
+            <p class="text-[11px] text-slate-400">${w.example}（${w.translation}）</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // キーボード操作対応（PC・外付けキーボード用）
+    document.addEventListener("keydown", (e) => {
+      if (document.getElementById("screen-study").classList.contains("hidden")) return;
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        toggleCardReveal();
+      } else if (e.code === "ArrowRight") {
+        e.preventDefault();
+        classifyCard("o");
+      } else if (e.code === "ArrowUp") {
+        e.preventDefault();
+        classifyCard("tri");
+      } else if (e.code === "ArrowLeft") {
+        e.preventDefault();
+        classifyCard("x");
+      }
+    });
+
+    window.onload = init;
+  </script>
+</body>
+</html>
